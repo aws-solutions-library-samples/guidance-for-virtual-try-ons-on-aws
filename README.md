@@ -198,10 +198,31 @@ aws s3 cp ./your-products/ s3://your-bucket-name/products/ --recursive
 
 ```bash
 # Connect and send request
-wscat -c "wss://your-api-id.execute-api.region.amazonaws.com/prod" \
-  -H "x-api-key: your-actual-api-key-value" \
-  -x '{"action":"start_tryon","jobId":"test-123","modelImageS3Url":"s3://your-bucket-name/models/model.jpg","productImageS3Url":"s3://your-bucket-name/products/shirt.jpg"}'
+wscat -c "wss://abc123.execute-api.us-east-1.amazonaws.com/prod" \
+  -H "x-api-key: your-api-key-here" \
+  -x '{
+    "action": "create_job",
+    "model_picture_s3_url": "s3://vto-demo-bucket-123456789012-us-east-1/models/woman.jpg",
+    "product_picture_s3_url": "s3://vto-demo-bucket-123456789012-us-east-1/products/dress.jpg",
+    "parameters": {
+      "maskType": "GARMENT",
+      "mergeStyle": "BALANCED", 
+      "garmentClass": "TOP",
+      "quality": "standard",
+      "cfgScale": 4.0
+    }
+  }'
 ```
+
+Available Parameters: 
+
+maskType: "GARMENT" (default)
+mergeStyle: "BALANCED" (default)
+garmentClass: "TOP" (default) - for garment-based masks
+quality: "standard" (default)
+cfgScale: 4.0 (default) - CFG scale for generation
+
+Please refer to the Amazon Nova Canvas documentation to read more about the available parameters.
 
 ### Expected output
 
