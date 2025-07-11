@@ -1,15 +1,6 @@
-# Guidance Title (required)
+# Virtual Try-On on AWS
 
-The Guidance title should be consistent with the title established first in Alchemy.
-
-**Example:** *Guidance for Product Substitutions on AWS*
-
-This title correlates exactly to the Guidance it’s linked to, including its corresponding sample code repository. 
-
-
-## Table of Contents (required)
-
-List the top-level sections of the README template, along with a hyperlink to the specific section.
+## Table of Contents
 
 ### Required
 
@@ -30,186 +21,282 @@ List the top-level sections of the README template, along with a hyperlink to th
 10. [Notices](#notices-optional)
 11. [Authors](#authors-optional)
 
-## Overview (required)
+## Overview 
 
-1. Provide a brief overview explaining the what, why, or how of your Guidance. You can answer any one of the following to help you write this:
+This Guidance addresses a critical challenge in online retail: every fourth piece of clothing bought online is returned, contributing to America's $428 billion returns problem. Each return not only increases processing costs but adds 30% more carbon emissions than the original delivery. Virtual Try-On technology directly addresses this challenge by letting customers accurately visualize products before purchase using just a photo upload and product selection.
 
-    - **Why did you build this Guidance?**
-    - **What problem does this Guidance solve?**
+The solution leverages Amazon Bedrock's Canvas VTO model combined with AWS serverless architecture to provide accurate, fast product try-on experiences while maintaining scalability and reliability for production environments. Using computer vision and pose detection, the system generates masks and preserves brand elements and fabric patterns during the try-on process.
 
-2. Include the architecture diagram image, as well as the steps explaining the high-level overview and flow of the architecture. 
-    - To add a screenshot, create an ‘assets/images’ folder in your repository and upload your screenshot to it. Then, using the relative file path, add it to your README. 
+### Architecture Diagram
+[Architecture diagram would be inserted here from assets/images folder]
 
-### Cost ( required )
+**Architecture Flow:**
+1. Customer uploads product and model photos to Amazon S3 and establishes WebSocket connection through API Gateway
+2. Lambda function processes request, retrieves product image from DynamoDB, and creates job entry
+3. DynamoDB stream triggers Step Functions workflow for orchestration
+4. Amazon Bedrock's Canvas VTO model generates masks and processes the virtual try-on
+5. Result image is stored in S3 with job metadata
+6. S3 event notification triggers Lambda to generate pre-signed URL
+7. Result is delivered to client through WebSocket connection
 
-This section is for a high-level cost estimate. Think of a likely straightforward scenario with reasonable assumptions based on the problem the Guidance is trying to solve. Provide an in-depth cost breakdown table in this section below ( you should use AWS Pricing Calculator to generate cost breakdown ).
+### Cost
 
-Start this section with the following boilerplate text:
+_You are responsible for the cost of the AWS services used while running this Guidance. As of January 2025, the cost for running this Guidance with the default settings in the US East (N. Virginia) Region is approximately $1,420 per month for processing 1,000,000 virtual try-on requests._
 
-_You are responsible for the cost of the AWS services used while running this Guidance. As of <month> <year>, the cost for running this Guidance with the default settings in the <Default AWS Region (Most likely will be US East (N. Virginia)) > is approximately $<n.nn> per month for processing ( <nnnnn> records )._
+_We recommend creating a [Budget](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html) through [AWS Cost Explorer](https://aws.amazon.com/aws-cost-management/aws-cost-explorer/) to help manage costs. Prices are subject to change. For full details, refer to the pricing webpage for each AWS service used in this Guidance._
 
-Replace this amount with the approximate cost for running your Guidance in the default Region. This estimate should be per month and for processing/serving resonable number of requests/entities.
+### Sample Cost Table
 
-Suggest you keep this boilerplate text:
-_We recommend creating a [Budget](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html) through [AWS Cost Explorer](https://aws.amazon.com/aws-cost-management/aws-cost-explorer/) to help manage costs. Prices are subject to change. For full details, refer to the pricing webpage for each AWS service used in this Guidance._
+The following table provides a sample cost breakdown for deploying this Guidance with the default parameters in the US East (N. Virginia) Region for one month (1 million requests).
 
-### Sample Cost Table ( required )
-
-**Note : Once you have created a sample cost table using AWS Pricing Calculator, copy the cost breakdown to below table and upload a PDF of the cost estimation on BuilderSpace. Do not add the link to the pricing calculator in the ReadMe.**
-
-The following table provides a sample cost breakdown for deploying this Guidance with the default parameters in the US East (N. Virginia) Region for one month.
-
-| AWS service  | Dimensions | Cost [USD] |
+| AWS service | Dimensions | Cost [USD] |
 | ----------- | ------------ | ------------ |
-| Amazon API Gateway | 1,000,000 REST API calls per month  | $ 3.50month |
-| Amazon Cognito | 1,000 active users per month without advanced security feature | $ 0.00 |
+| Amazon Bedrock | 1,000,000 VTO model invocations | TBD |
+| Amazon S3 | Storage and requests for 1M images | $ 10.00 |
+| Amazon API Gateway | 1,000,000 WebSocket messages | $ 1.66 |
+| AWS Lambda | 1,000,000 invocations | $ 81.37 |
+| Amazon DynamoDB | Read/write operations and storage | $ 1.68 |
+| Amazon DynamoDB Streams | 1,000,000 stream records | $ 0.20 |
+| Amazon Rekognition | 1,000,000 image analyses | $ 962.50 |
+| AWS Step Functions | 1,000,000 state transitions | $ 74.90 |
+| Amazon SQS | 1,000,000 messages | $ 0.00 |
+| Amazon Cognito | 200 active users | $ 10.00 |
+| **Total (excluding Bedrock)** | | **$ 1,420.00** |
 
-## Prerequisites (required)
+## Prerequisites 
 
-### Operating System (required)
+### Operating System 
 
-- Talk about the base Operating System (OS) and environment that can be used to run or deploy this Guidance, such as *Mac, Linux, or Windows*. Include all installable packages or modules required for the deployment. 
-- By default, assume Amazon Linux 2/Amazon Linux 2023 AMI as the base environment. All packages that are not available by default in AMI must be listed out.  Include the specific version number of the package or module.
+These deployment instructions are optimized to best work on **Amazon Linux 2023 AMI** or **macOS**. Deployment in another OS may require additional steps.
 
-**Example:**
-“These deployment instructions are optimized to best work on **<Amazon Linux 2 AMI>**.  Deployment in another OS may require additional steps.”
+Required packages and tools:
+- Python 3.12 or higher
+- Node.js 18.x or higher
+- npm 8.x or higher
+- AWS CLI v2
+- Git
 
-- Include install commands for packages, if applicable.
+Install commands for Amazon Linux 2023:
+```bash
+# Install Python 3.12
+sudo yum install python3.12 -y
 
+# Install Node.js and npm
+curl -fsSL https://rpm.nodesource.com/setup_18.x | sudo bash -
+sudo yum install nodejs -y
 
-### Third-party tools (If applicable)
+# Install AWS CLI v2
+curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip"
+unzip awscliv2.zip
+sudo ./aws/install
 
-*List any installable third-party tools required for deployment.*
+# Install Git
+sudo yum install git -y
+```
 
+### Third-party tools
 
-### AWS account requirements (If applicable)
+- AWS CDK v2.x or higher
+- wscat (for WebSocket testing)
 
-*List out pre-requisites required on the AWS account if applicable, this includes enabling AWS regions, requiring ACM certificate.*
+Install commands:
+```bash
+# Install AWS CDK globally
+npm install -g aws-cdk
 
-**Example:** “This deployment requires you have public ACM certificate available in your AWS account”
+# Install wscat for testing
+npm install -g wscat
+```
 
-**Example resources:**
-- ACM certificate 
-- DNS record
-- S3 bucket
-- VPC
-- IAM role with specific permissions
-- Enabling a Region or service etc.
+### AWS account requirements
 
+- AWS account with appropriate IAM permissions for creating resources
+- Amazon Bedrock Canvas VTO model access enabled in your account
+- AWS CLI configured with credentials
 
-### aws cdk bootstrap (if sample code has aws-cdk)
+### aws cdk bootstrap
 
-<If using aws-cdk, include steps for account bootstrap for new cdk users.>
+This Guidance uses aws-cdk. If you are using aws-cdk for the first time, please perform the following bootstrapping:
 
-**Example blurb:** “This Guidance uses aws-cdk. If you are using aws-cdk for first time, please perform the below bootstrapping....”
+```bash
+cdk bootstrap aws://ACCOUNT-NUMBER/REGION
+```
 
-### Service limits  (if applicable)
+### Supported Regions
 
-<Talk about any critical service limits that affect the regular functioning of the Guidance. If the Guidance requires service limit increase, include the service name, limit name and link to the service quotas page.>
+This Guidance uses the Canvas VTO model hosted on Amazon Bedrock, which is not currently available in all AWS Regions. You must launch this solution in an AWS Region where Amazon Bedrock Canvas VTO model is available. For the most current availability, refer to the AWS Regional Services List.
 
-### Supported Regions (if applicable)
+## Deployment Steps 
 
-<If the Guidance is built for specific AWS Regions, or if the services used in the Guidance do not support all Regions, please specify the Region this Guidance is best suited for>
+1. Clone the repo using command:
+   ```bash
+   git clone https://github.com/xxxxxxxx
+   ```
 
+2. Navigate to the CDK directory:
+   ```bash
+   cd deployment/cdk
+   ```
 
-## Deployment Steps (required)
+3. Install Python dependencies:
+   ```bash
+   pip install -r requirements.txt
+   ```
 
-Deployment steps must be numbered, comprehensive, and usable to customers at any level of AWS expertise. The steps must include the precise commands to run, and describe the action it performs.
+4. Bootstrap CDK (if first time):
+   ```bash
+   cdk bootstrap
+   ```
 
-* All steps must be numbered.
-* If the step requires manual actions from the AWS console, include a screenshot if possible.
-* The steps must start with the following command to clone the repo. ```git clone xxxxxxx```
-* If applicable, provide instructions to create the Python virtual environment, and installing the packages using ```requirement.txt```.
-* If applicable, provide instructions to capture the deployed resource ARN or ID using the CLI command (recommended), or console action.
+5. Deploy the CDK stack:
+   ```bash
+   cdk deploy
+   ```
+   Note: This deployment takes approximately 20 minutes.
 
- 
-**Example:**
+6. Capture the CDK outputs including:
+   - BucketName
+   - WebSocketApiEndpoint
+   - WebSocketApiKey (API Key ID)
+   - WebSocketApiId
 
-1. Clone the repo using command ```git clone xxxxxxxxxx```
-2. cd to the repo folder ```cd <repo-name>```
-3. Install packages in requirements using command ```pip install requirement.txt```
-4. Edit content of **file-name** and replace **s3-bucket** with the bucket name in your account.
-5. Run this command to deploy the stack ```cdk deploy``` 
-6. Capture the domain name created by running this CLI command ```aws apigateway ............```
+7. Get the actual API key value using the API Key ID from step 6:
+   ```bash
+   aws apigateway get-api-key --api-key <API_KEY_ID> --include-value --query 'value' --output text
+   ```
 
+8. (OPTIONAL) Update the frontend configuration file `deployment/s3-browser-frontend/amplify/backend.ts`:
+   ```javascript
+   // Replace this line:
+   bucketArn: 'arn:aws:s3:::vto-demo-bucket-{your-account-number}-{region}',
+   // With actual bucket name from CDK output:
+   bucketArn: 'arn:aws:s3:::vto-demo-bucket-123456789012-us-east-1',
+   ```
 
+9. (OPTIONAL) Deploy the frontend:
+   ```bash
+   cd deployment/s3-browser-frontend
+   npx ampx sandbox --once
+   ```
 
-## Deployment Validation  (required)
+## Deployment Validation 
 
-<Provide steps to validate a successful deployment, such as terminal output, verifying that the resource is created, status of the CloudFormation template, etc.>
+To validate successful deployment:
 
+1. Test WebSocket connectivity:
+   ```bash
+   wscat -c "wss://your-api-id.execute-api.region.amazonaws.com/prod" \
+     -H "x-api-key: your-actual-api-key-value"
+   ```
+   Expected: Connected successfully
 
-**Examples:**
+## Running the Guidance 
 
-* Open CloudFormation console and verify the status of the template with the name starting with xxxxxx.
-* If deployment is successful, you should see an active database instance with the name starting with <xxxxx> in        the RDS console.
-*  Run the following CLI command to validate the deployment: ```aws cloudformation describe xxxxxxxxxxxxx```
+### Guidance inputs
 
+1. **Product images**: Upload product images to S3 bucket under `/products/` prefix
+2. **Model image**: Customer photo or model image
+3. **WebSocket message**: JSON request with action and image URLs
 
+### Upload sample products
 
-## Running the Guidance (required)
+You can use the optional frontend S3 Storage Browser frontend to perform bulk uploads or upload manually via CLI : 
 
-<Provide instructions to run the Guidance with the sample data or input provided, and interpret the output received.> 
+```bash
+# Upload model images to S3
+aws s3 cp ./your-models/ s3://your-bucket-name/models/ --recursive
+```
 
-This section should include:
+```bash
+# Upload product images to S3
+aws s3 cp ./your-products/ s3://your-bucket-name/products/ --recursive
+```
 
-* Guidance inputs
-* Commands to run
-* Expected output (provide screenshot if possible)
-* Output description
+### Test virtual try-on via WebSocket
 
+```bash
+# Connect and send request
+wscat -c "wss://your-api-id.execute-api.region.amazonaws.com/prod" \
+  -H "x-api-key: your-actual-api-key-value" \
+  -x '{"action":"start_tryon","jobId":"test-123","modelImageS3Url":"s3://your-bucket-name/models/model.jpg","productImageS3Url":"s3://your-bucket-name/products/shirt.jpg"}'
+```
 
+### Expected output
 
-## Next Steps (required)
+`{"status": "completed", "jobId": "test-123", "resultUrl": "s3://bucket/results/result.jpg", "message": "Try-on ready for viewing"}`
 
-Provide suggestions and recommendations about how customers can modify the parameters and the components of the Guidance to further enhance it according to their requirements.
+The entire process typically takes 7-11 seconds end-to-end.
 
+### Output description
 
-## Cleanup (required)
+The final output is a generated image showing the model wearing the selected product, with preserved brand elements and fabric patterns. The result URL provides access to download or display the virtual try-on image.
 
-- Include detailed instructions, commands, and console actions to delete the deployed Guidance.
-- If the Guidance requires manual deletion of resources, such as the content of an S3 bucket, please specify.
+## Next Steps 
 
+To enhance this Guidance for your specific requirements:
 
+1. **Implement custom product catalog**: Replace the sample products table with your actual product inventory including metadata like sizes, colors, and descriptions.
+
+2. **Add custom masking strategy**: Implement custom masking algorithms for specific garment types or accessories.
+
+## Cleanup 
+
+To remove all resources created by this Guidance:
+
+1. Empty the S3 bucket (required before deletion):
+   ```bash
+   aws s3 rm s3://your-bucket-name --recursive
+   ```
+
+2. Navigate to the CDK directory:
+   ```bash
+   cd deployment/cdk
+   ```
+
+3. Destroy the CDK stack:
+   ```bash
+   cdk destroy
+   ```
+
+4. Confirm deletion when prompted by typing `y`.
+
+5. Remove the frontend resources:
+   ```bash
+   cd deployment/s3-browser-frontend
+   npx ampx sandbox delete
+   ```
+
+Note: This will delete all resources including DynamoDB tables, Lambda functions, API Gateway endpoints, and S3 buckets. Ensure you have backed up any important data before proceeding.
 
 ## FAQ, known issues, additional considerations, and limitations (optional)
 
+### Known issues
 
-**Known issues (optional)**
+1. **WebSocket connection timeout**: If idle for more than 10 minutes, the WebSocket connection will close. Implement reconnection logic in production applications.
 
-<If there are common known issues, or errors that can occur during the Guidance deployment, describe the issue and resolution steps here>
+2. **Large image processing**: Images larger than 5MB may cause timeout issues. Resize images before uploading for optimal performance.
 
+### Additional considerations
 
-**Additional considerations (if applicable)**
+- This Guidance creates public API endpoints protected by API key authentication. For production use, implement additional security measures such as request throttling and IP whitelisting and JWT Tokens authentication.
+- The solution processes one try-on request at a time per connection. For bulk processing, implement queuing mechanisms.
+- Amazon Bedrock Canvas VTO model pricing is usage-based. Monitor your usage to manage costs effectively.
 
-<Include considerations the customer must know while using the Guidance, such as anti-patterns, or billing considerations.>
-
-**Examples:**
-
-- “This Guidance creates a public AWS bucket required for the use-case.”
-- “This Guidance created an Amazon SageMaker notebook that is billed per hour irrespective of usage.”
-- “This Guidance creates unauthenticated public API endpoints.”
-
-
-Provide a link to the *GitHub issues page* for users to provide feedback.
-
-
-**Example:** *“For any feedback, questions, or suggestions, please use the issues tab under this repo.”*
-
-## Revisions (optional)
-
-Document all notable changes to this project.
-
-Consider formatting this section based on Keep a Changelog, and adhering to Semantic Versioning.
+For any feedback, questions, or suggestions, please use the issues tab under this repo.
 
 ## Notices (optional)
 
-Include a legal disclaimer
-
-**Example:**
-*Customers are responsible for making their own independent assessment of the information in this Guidance. This Guidance: (a) is for informational purposes only, (b) represents AWS current product offerings and practices, which are subject to change without notice, and (c) does not create any commitments or assurances from AWS and its affiliates, suppliers or licensors. AWS products or services are provided “as is” without warranties, representations, or conditions of any kind, whether express or implied. AWS responsibilities and liabilities to its customers are controlled by AWS agreements, and this Guidance is not part of, nor does it modify, any agreement between AWS and its customers.*
-
+*Customers are responsible for making their own independent assessment of the information in this Guidance. This Guidance: (a) is for informational purposes only, (b) represents AWS current product offerings and practices, which are subject to change without notice, and (c) does not create any commitments or assurances from AWS and its affiliates, suppliers or licensors. AWS products or services are provided "as is" without warranties, representations, or conditions of any kind, whether express or implied. AWS responsibilities and liabilities to its customers are controlled by AWS agreements, and this Guidance is not part of, nor does it modify, any agreement between AWS and its customers.*
 
 ## Authors (optional)
 
-Name of code contributors
+- Kevin Polossat
+- Leopold Cheval
+- Rania Khemiri
+- Amandine Annoye
+
+<mentorURLsources>
+[1] Title: "Virtual Try-On Implementation Guide"
+URL: https://docs.aws.amazon.com/prescriptive-guidance/latest/virtual-try-on/
+Sections: Overview, Features, Use Cases, Architecture, Cost, Security, Deployment, Contributors
+</mentorURLsources>

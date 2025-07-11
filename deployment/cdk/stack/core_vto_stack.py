@@ -133,23 +133,30 @@ class CoreVTOStack(Stack):
             ),  # Enable PITR for CDK Nag
         )
         
-        # WebSocket API Gateway for real-time communication
-        self.websocket_api = apigwv2.WebSocketApi(
+        # WebSocket API Gateway for real-time communication with API key support
+        self.websocket_api = apigwv2.CfnApi(
             self,
             "VTOWebSocketAPI",
-            api_name=f"vto-websocket-api",
-            description="WebSocket API for real-time VTO updates",
-            route_selection_expression="$request.body.action"
+            name="vto-websocket-api",
+            protocol_type="WEBSOCKET",
+            route_selection_expression="$request.body.action",
+            api_key_selection_expression="$request.header.x-api-key"
         )
         
+        # Create WebSocket deployment
+        self.websocket_deployment = apigwv2.CfnDeployment(
+            self,
+            "VTOWebSocketDeployment",
+            api_id=self.websocket_api.ref
+        )
         
         # WebSocket API Stage
-        self.websocket_stage = apigwv2.WebSocketStage(
+        self.websocket_stage = apigwv2.CfnStage(
             self,
             "VTOWebSocketStage",
-            web_socket_api=self.websocket_api,
+            api_id=self.websocket_api.ref,
             stage_name="prod",
-            auto_deploy=True
+            deployment_id=self.websocket_deployment.ref
         )
         
 
@@ -219,7 +226,7 @@ class CoreVTOStack(Stack):
             timeout=Duration.seconds(30),
             environment={
                 "CONNECTIONS_TABLE_NAME": self.connections_table.table_name,
-                "WEBSOCKET_API_ENDPOINT": self.websocket_stage.url,
+                "WEBSOCKET_API_ENDPOINT": f"wss://{self.websocket_api.ref}.execute-api.{self.region}.amazonaws.com/prod",
                 "TABLE_NAME": self.table.table_name,
                 "PRODUCTS_TABLE_NAME": self.products_table.table_name,
             },
@@ -239,7 +246,7 @@ class CoreVTOStack(Stack):
             iam.PolicyStatement(
                 effect=iam.Effect.ALLOW,
                 actions=["execute-api:ManageConnections"],
-                resources=[f"arn:aws:execute-api:{self.region}:{self.account}:{self.websocket_api.api_id}/*"]
+                resources=[f"arn:aws:execute-api:{self.region}:{self.account}:{self.websocket_api.ref}/*"]
             )
         )
         
@@ -247,7 +254,7 @@ class CoreVTOStack(Stack):
             iam.PolicyStatement(
                 effect=iam.Effect.ALLOW,
                 actions=["execute-api:ManageConnections"],
-                resources=[f"arn:aws:execute-api:{self.region}:{self.account}:{self.websocket_api.api_id}/*"]
+                resources=[f"arn:aws:execute-api:{self.region}:{self.account}:{self.websocket_api.ref}/*"]
             )
         )
         
@@ -255,38 +262,65 @@ class CoreVTOStack(Stack):
             iam.PolicyStatement(
                 effect=iam.Effect.ALLOW,
                 actions=["execute-api:ManageConnections"],
-                resources=[f"arn:aws:execute-api:{self.region}:{self.account}:{self.websocket_api.api_id}/*"]
+                resources=[f"arn:aws:execute-api:{self.region}:{self.account}:{self.websocket_api.ref}/*"]
             )
         )
-        
-        # No WebSocket authorizer needed for this demo
-        
-        # Add routes to WebSocket API
-        connect_route = self.websocket_api.add_route(
-            "$connect",
-            integration=apigwv2_integrations.WebSocketLambdaIntegration(
-                "ConnectIntegration",
-                websocket_connect_fn
-            )
+                
+        # Create Lambda integrations for WebSocket routes
+        connect_integration = apigwv2.CfnIntegration(
+            self,
+            "ConnectIntegration",
+            api_id=self.websocket_api.ref,
+            integration_type="AWS_PROXY",
+            integration_uri=f"arn:aws:apigateway:{self.region}:lambda:path/2015-03-31/functions/{websocket_connect_fn.function_arn}/invocations"
         )
         
-        # No authorizer needed for $connect route
-        
-        self.websocket_api.add_route(
-            "$disconnect",
-            integration=apigwv2_integrations.WebSocketLambdaIntegration(
-                "DisconnectIntegration",
-                websocket_disconnect_fn
-            )
+        disconnect_integration = apigwv2.CfnIntegration(
+            self,
+            "DisconnectIntegration",
+            api_id=self.websocket_api.ref,
+            integration_type="AWS_PROXY",
+            integration_uri=f"arn:aws:apigateway:{self.region}:lambda:path/2015-03-31/functions/{websocket_disconnect_fn.function_arn}/invocations"
         )
         
-        self.websocket_api.add_route(
-            "$default",
-            integration=apigwv2_integrations.WebSocketLambdaIntegration(
-                "MessageIntegration",
-                websocket_message_fn
-            )
+        message_integration = apigwv2.CfnIntegration(
+            self,
+            "MessageIntegration",
+            api_id=self.websocket_api.ref,
+            integration_type="AWS_PROXY",
+            integration_uri=f"arn:aws:apigateway:{self.region}:lambda:path/2015-03-31/functions/{websocket_message_fn.function_arn}/invocations"
         )
+        
+        # Add routes to WebSocket API with API key requirement
+        connect_route = apigwv2.CfnRoute(
+            self,
+            "ConnectRoute",
+            api_id=self.websocket_api.ref,
+            route_key="$connect",
+            api_key_required=True,
+            target=f"integrations/{connect_integration.ref}"
+        )
+        
+        disconnect_route = apigwv2.CfnRoute(
+            self,
+            "DisconnectRoute",
+            api_id=self.websocket_api.ref,
+            route_key="$disconnect",
+            target=f"integrations/{disconnect_integration.ref}"
+        )
+        
+        default_route = apigwv2.CfnRoute(
+            self,
+            "DefaultRoute",
+            api_id=self.websocket_api.ref,
+            route_key="$default",
+            target=f"integrations/{message_integration.ref}"
+        )
+        
+        # Add dependencies for deployment
+        self.websocket_deployment.node.add_dependency(connect_route)
+        self.websocket_deployment.node.add_dependency(disconnect_route)
+        self.websocket_deployment.node.add_dependency(default_route)
         
         step_function_task = sfn.Succeed(
             self,
@@ -376,7 +410,7 @@ class CoreVTOStack(Stack):
             environment={
                 "TABLE_NAME": self.table.table_name,
                 "BUCKET_NAME": self.bucket.bucket_name,
-                "WEBSOCKET_API_ENDPOINT": self.websocket_stage.url,
+                "WEBSOCKET_API_ENDPOINT": f"wss://{self.websocket_api.ref}.execute-api.{self.region}.amazonaws.com/prod",
             },
         )
         
@@ -397,7 +431,7 @@ class CoreVTOStack(Stack):
             iam.PolicyStatement(
                 effect=iam.Effect.ALLOW,
                 actions=["execute-api:ManageConnections"],
-                resources=[f"arn:aws:execute-api:{self.region}:{self.account}:{self.websocket_api.api_id}/*"]
+                resources=[f"arn:aws:execute-api:{self.region}:{self.account}:{self.websocket_api.ref}/*"]
             )
         )
 
@@ -489,7 +523,7 @@ class CoreVTOStack(Stack):
             timeout=Duration.minutes(2),
             environment={
                 "TABLE_NAME": self.table.table_name,
-                "WEBSOCKET_API_ENDPOINT": self.websocket_stage.url,
+                "WEBSOCKET_API_ENDPOINT": f"wss://{self.websocket_api.ref}.execute-api.{self.region}.amazonaws.com/prod",
             },
         )
         
@@ -536,8 +570,41 @@ class CoreVTOStack(Stack):
             iam.PolicyStatement(
                 effect=iam.Effect.ALLOW,
                 actions=["execute-api:ManageConnections"],
-                resources=[f"arn:aws:execute-api:{self.region}:{self.account}:{self.websocket_api.api_id}/*"]
+                resources=[f"arn:aws:execute-api:{self.region}:{self.account}:{self.websocket_api.ref}/*"]
             )
+        )
+
+        # Create API Key for WebSocket authentication
+        self.websocket_api_key = apigateway.CfnApiKey(
+            self,
+            "VTOWebSocketApiKey",
+            name="vto-websocket-api-key",
+            enabled=True
+        )
+        
+        # Create Usage Plan for WebSocket API
+        self.websocket_usage_plan = apigateway.CfnUsagePlan(
+            self,
+            "VTOWebSocketUsagePlan",
+            api_stages=[apigateway.CfnUsagePlan.ApiStageProperty(
+                api_id=self.websocket_api.ref,
+                stage="prod"
+            )],
+            throttle=apigateway.CfnUsagePlan.ThrottleSettingsProperty(
+                burst_limit=100,
+                rate_limit=50
+            )
+        )
+        
+        self.websocket_usage_plan.node.add_dependency(self.websocket_stage)
+        
+        # Associate API Key with Usage Plan
+        apigateway.CfnUsagePlanKey(
+            self,
+            "VTOWebSocketUsagePlanKey",
+            key_id=self.websocket_api_key.ref,
+            key_type="API_KEY",
+            usage_plan_id=self.websocket_usage_plan.ref
         )
 
         # Outputs
@@ -561,7 +628,7 @@ class CoreVTOStack(Stack):
         CfnOutput(
             self,
             "WebSocketApiId",
-            value=self.websocket_api.api_id,
+            value=self.websocket_api.ref,
             description="WebSocket API ID",
             export_name=f"{self.stack_name}-WebSocketApiId",
         )
@@ -569,7 +636,7 @@ class CoreVTOStack(Stack):
         CfnOutput(
             self,
             "WebSocketApiEndpoint",
-            value=self.websocket_stage.url,
+            value=f"wss://{self.websocket_api.ref}.execute-api.{self.region}.amazonaws.com/prod",
             description="WebSocket API Endpoint",
             export_name=f"{self.stack_name}-WebSocketApiEndpoint",
         )
@@ -613,4 +680,12 @@ class CoreVTOStack(Stack):
             description="DynamoDB Products Table Name",
             export_name=f"{self.stack_name}-ProductsTableName",
         )
-        
+
+        # Output the API Key ID
+        CfnOutput(
+            self,
+            "WebSocketApiKey",
+            value=self.websocket_api_key.ref,
+            description="WebSocket API Key ID (use AWS CLI to get the actual key value)",
+            export_name=f"{self.stack_name}-WebSocketApiKey",
+        )
