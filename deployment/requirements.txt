@@ -1,0 +1,9 @@
+aws_cdk.asset_awscli_v1==2.2.224
+aws_cdk.asset_node_proxy_agent_v6==2.1.0
+aws_cdk.aws_appsync_alpha==2.59.0a0
+aws_cdk.aws_sagemaker_alpha==2.180.0a0
+aws_cdk.cloud_assembly_schema==39.2.20
+aws_cdk_lib==2.180.0
+boto3==1.38.37
+cdk_nag==2.35.59
+constructs==10.4.2
