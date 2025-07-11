@@ -20,6 +20,9 @@ from aws_cdk import (
     aws_events as events,
     aws_events_targets as targets,
     custom_resources as cr,
+    aws_logs as cloudwatch_logs,
+    aws_cloudtrail as cloudtrail,
+    aws_wafv2 as waf,
     CfnOutput,
 )
 from constructs import Construct
@@ -27,6 +30,8 @@ from constructs import Construct
 class CoreVTOStack(Stack):
     def __init__(self, scope: Construct, construct_id: str, **kwargs) -> None:
         super().__init__(scope, construct_id, **kwargs)
+
+
 
         # S3 Bucket for access logs
         self.access_logs_bucket = s3.Bucket(
@@ -47,9 +52,9 @@ class CoreVTOStack(Stack):
             removal_policy=RemovalPolicy.DESTROY,
             encryption=s3.BucketEncryption.S3_MANAGED,
             enforce_ssl=True,
-            versioned=True,  # Enable versioning for CDK Nag
+            versioned=True, 
             public_read_access=False,  # Explicitly disable public read access
-            server_access_logs_bucket=self.access_logs_bucket,  # Enable access logging for CDK Nag
+            server_access_logs_bucket=self.access_logs_bucket,  
             server_access_logs_prefix="access-logs/",
             cors=[s3.CorsRule(
                 allowed_methods=[s3.HttpMethods.GET, s3.HttpMethods.POST, s3.HttpMethods.PUT],
@@ -66,7 +71,7 @@ class CoreVTOStack(Stack):
             "VTOResultsDLQ",
             queue_name=f"vto-results-dlq",
             retention_period=Duration.days(14),
-            enforce_ssl=True  # Enforce SSL for CDK Nag
+            enforce_ssl=True  
         )
 
         self.results_queue = sqs.Queue(
@@ -78,7 +83,7 @@ class CoreVTOStack(Stack):
                 max_receive_count=3,
                 queue=self.results_dlq
             ),
-            enforce_ssl=True  # Enforce SSL for CDK Nag
+            enforce_ssl=True  
         )
         
         # Queue for products catalog population
@@ -87,7 +92,7 @@ class CoreVTOStack(Stack):
             "VTOProductsDLQ",
             queue_name=f"vto-products-dlq",
             retention_period=Duration.days(14),
-            enforce_ssl=True  # Enforce SSL for CDK Nag
+            enforce_ssl=True  
         )
 
         self.products_queue = sqs.Queue(
@@ -99,7 +104,7 @@ class CoreVTOStack(Stack):
                 max_receive_count=3,
                 queue=self.products_dlq
             ),
-            enforce_ssl=True  # Enforce SSL for CDK Nag
+            enforce_ssl=True  
         )
 
         # Configure S3 event notifications to SQS
@@ -126,12 +131,10 @@ class CoreVTOStack(Stack):
             ),
             billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
             removal_policy=RemovalPolicy.DESTROY,
-            stream=dynamodb.StreamViewType.NEW_AND_OLD_IMAGES,  # Enable DynamoDB streams
-            encryption=dynamodb.TableEncryption.AWS_MANAGED,  # Enable encryption for CDK Nag
-            point_in_time_recovery_specification=dynamodb.PointInTimeRecoverySpecification(
-                point_in_time_recovery_enabled=True
-            ),  # Enable PITR for CDK Nag
+            stream=dynamodb.StreamViewType.NEW_AND_OLD_IMAGES, 
+            encryption=dynamodb.TableEncryption.AWS_MANAGED,  
         )
+        
         
         # WebSocket API Gateway for real-time communication with API key support
         self.websocket_api = apigwv2.CfnApi(
@@ -150,15 +153,84 @@ class CoreVTOStack(Stack):
             api_id=self.websocket_api.ref
         )
         
-        # WebSocket API Stage
+        # Create log group for WebSocket access logs
+        websocket_log_group = cloudwatch_logs.LogGroup(
+            self,
+            "VTOWebSocketAccessLogGroup",
+            log_group_name="/aws/apigateway/vto-websocket-access-logs",
+            removal_policy=RemovalPolicy.DESTROY,
+            retention=cloudwatch_logs.RetentionDays.ONE_MONTH  # 30 days retention
+        )
+        
+        # WebSocket API Stage with access logging
         self.websocket_stage = apigwv2.CfnStage(
             self,
             "VTOWebSocketStage",
             api_id=self.websocket_api.ref,
             stage_name="prod",
-            deployment_id=self.websocket_deployment.ref
+            deployment_id=self.websocket_deployment.ref,
+            access_log_settings=apigwv2.CfnStage.AccessLogSettingsProperty(
+                destination_arn=websocket_log_group.log_group_arn,
+                format="$requestId $ip $requestTime $routeKey $status $error.message $error.messageString $integrationRequestId $integrationStatus $integrationLatency $responseLatency"
+            )
         )
         
+        # Create WAF protection for WebSocket API
+        self.websocket_waf = waf.CfnWebACL(
+            self,
+            'VTOWebSocketWebAcl',
+            scope='REGIONAL',
+            default_action=waf.CfnWebACL.DefaultActionProperty(allow={}),
+            name='VTO-WebSocket-Waf',
+            visibility_config=waf.CfnWebACL.VisibilityConfigProperty(
+                sampled_requests_enabled=True, 
+                cloud_watch_metrics_enabled=True, 
+                metric_name='VTOWebSocketWebAcl'
+            ),
+            rules=[
+                waf.CfnWebACL.RuleProperty(
+                    name='VTO-AWSManagedRulesCommonRuleSet',
+                    priority=0,
+                    override_action={'none': {}},
+                    statement=waf.CfnWebACL.StatementProperty(
+                        managed_rule_group_statement=waf.CfnWebACL.ManagedRuleGroupStatementProperty(
+                            name='AWSManagedRulesCommonRuleSet', 
+                            vendor_name='AWS'
+                        )
+                    ),
+                    visibility_config=waf.CfnWebACL.VisibilityConfigProperty(
+                        sampled_requests_enabled=True,
+                        cloud_watch_metrics_enabled=True,
+                        metric_name='VTO-AWSManagedRulesCommonRuleSet',
+                    ),
+                ),
+                waf.CfnWebACL.RuleProperty(
+                    name='VTO-RateLimitRule',
+                    priority=1,
+                    action=waf.CfnWebACL.RuleActionProperty(block={}),
+                    statement=waf.CfnWebACL.StatementProperty(
+                        rate_based_statement=waf.CfnWebACL.RateBasedStatementProperty(
+                            limit=2000,
+                            aggregate_key_type='IP'
+                        )
+                    ),
+                    visibility_config=waf.CfnWebACL.VisibilityConfigProperty(
+                        sampled_requests_enabled=True,
+                        cloud_watch_metrics_enabled=True,
+                        metric_name='VTO-RateLimitRule',
+                    ),
+                ),
+            ],
+        )
+        
+        # Associate WAF with WebSocket API Stage
+        websocket_stage_arn = f"arn:aws:apigateway:{self.region}::/apis/{self.websocket_api.ref}/stages/prod"
+        waf.CfnWebACLAssociation(
+            self, 
+            'WebSocketWafAssociation', 
+            resource_arn=websocket_stage_arn, 
+            web_acl_arn=self.websocket_waf.attr_arn
+        )
 
         # DynamoDB table for WebSocket connections (define before WebSocket functions)
         self.connections_table = dynamodb.Table(
@@ -170,11 +242,9 @@ class CoreVTOStack(Stack):
             billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
             removal_policy=RemovalPolicy.DESTROY,
             time_to_live_attribute="ttl",
-            encryption=dynamodb.TableEncryption.AWS_MANAGED,  # Enable encryption for CDK Nag
-            point_in_time_recovery_specification=dynamodb.PointInTimeRecoverySpecification(
-                point_in_time_recovery_enabled=True
-            ),  # Enable PITR for CDK Nag
+            encryption=dynamodb.TableEncryption.AWS_MANAGED,  
         )
+        
         
         # DynamoDB table for products catalog (define before WebSocket functions)
         self.products_table = dynamodb.Table(
@@ -185,12 +255,87 @@ class CoreVTOStack(Stack):
             ),
             billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,
             removal_policy=RemovalPolicy.DESTROY,
-            encryption=dynamodb.TableEncryption.AWS_MANAGED,  # Enable encryption for CDK Nag
-            point_in_time_recovery_specification=dynamodb.PointInTimeRecoverySpecification(
-                point_in_time_recovery_enabled=True
-            ),  # Enable PITR for CDK Nag
+            encryption=dynamodb.TableEncryption.AWS_MANAGED,  
         )
         
+        # CloudTrail for DynamoDB data plane events
+        cloudtrail_log_group = cloudwatch_logs.LogGroup(
+            self,
+            "VTOCloudTrailLogGroup",
+            log_group_name="/aws/cloudtrail/vto-dynamodb-events",
+            removal_policy=RemovalPolicy.DESTROY,
+            retention=cloudwatch_logs.RetentionDays.ONE_MONTH  # 30 days retention
+        )
+
+        # Create S3 bucket for CloudTrail logs
+        cloudtrail_bucket = s3.Bucket(
+            self,
+            "VTOCloudTrailBucket",
+            bucket_name=f"vto-cloudtrail-{self.account}-{self.region}",
+            removal_policy=RemovalPolicy.DESTROY,
+            encryption=s3.BucketEncryption.S3_MANAGED,
+            enforce_ssl=True,
+            public_read_access=False,
+            server_access_logs_bucket=self.access_logs_bucket,  # Use existing access logs bucket
+            server_access_logs_prefix="cloudtrail-access-logs/"
+        )
+
+        # Create CloudTrail role for CloudWatch Logs
+        cloudtrail_role = iam.Role(
+            self,
+            "CloudTrailRole",
+            assumed_by=iam.ServicePrincipal("cloudtrail.amazonaws.com"),
+            inline_policies={
+                "CloudWatchLogsPolicy": iam.PolicyDocument(
+                    statements=[
+                        iam.PolicyStatement(
+                            effect=iam.Effect.ALLOW,
+                            actions=[
+                                "logs:PutLogEvents",
+                                "logs:CreateLogGroup",
+                                "logs:CreateLogStream"
+                            ],
+                            resources=[cloudtrail_log_group.log_group_arn + ":*"]
+                        )
+                    ]
+                )
+            }
+        )
+
+        # Use CfnTrail for full control over data events
+        self.cloudtrail = cloudtrail.CfnTrail(
+            self,
+            "VTODynamoDBCloudTrail",
+            trail_name="vto-dynamodb-trail",
+            s3_bucket_name=cloudtrail_bucket.bucket_name,
+            is_logging=True,
+            is_multi_region_trail=False,
+            include_global_service_events=False,
+            enable_log_file_validation=True,
+            cloud_watch_logs_log_group_arn=cloudtrail_log_group.log_group_arn,
+            cloud_watch_logs_role_arn=cloudtrail_role.role_arn,
+            event_selectors=[
+                {
+                    "readWriteType": "All",
+                    "includeManagementEvents": False,
+                    "dataResources": [
+                        {
+                            "type": "AWS::DynamoDB::Table",
+                            "values": [f"{self.table.table_arn}/*"]
+                        },
+                        {
+                            "type": "AWS::DynamoDB::Table",
+                            "values": [f"{self.connections_table.table_arn}/*"]
+                        },
+                        {
+                            "type": "AWS::DynamoDB::Table",
+                            "values": [f"{self.products_table.table_arn}/*"]
+                        }
+                    ]
+                }
+            ]
+        )
+
         # WebSocket Lambda functions
         websocket_connect_fn = lambda_.Function(
             self,
@@ -202,7 +347,7 @@ class CoreVTOStack(Stack):
             environment={
                 "CONNECTIONS_TABLE_NAME": self.connections_table.table_name,
             },
-            reserved_concurrent_executions=100,  # Limit concurrency for CDK Nag
+            reserved_concurrent_executions=100  
         )
         
         websocket_disconnect_fn = lambda_.Function(
@@ -229,6 +374,7 @@ class CoreVTOStack(Stack):
                 "WEBSOCKET_API_ENDPOINT": f"wss://{self.websocket_api.ref}.execute-api.{self.region}.amazonaws.com/prod",
                 "TABLE_NAME": self.table.table_name,
                 "PRODUCTS_TABLE_NAME": self.products_table.table_name,
+                "BUCKET_NAME": self.bucket.bucket_name,
             },
         )
         
@@ -240,6 +386,7 @@ class CoreVTOStack(Stack):
         # Grant additional permissions to message function for job creation
         self.table.grant_read_write_data(websocket_message_fn)
         self.products_table.grant_read_data(websocket_message_fn)
+        self.bucket.grant_read(websocket_message_fn)  # Grant S3 read access to validate model/product existence
         
         # Grant WebSocket API permissions to Lambda functions
         websocket_connect_fn.add_to_role_policy(
@@ -291,7 +438,53 @@ class CoreVTOStack(Stack):
             integration_uri=f"arn:aws:apigateway:{self.region}:lambda:path/2015-03-31/functions/{websocket_message_fn.function_arn}/invocations"
         )
         
-        # Add routes to WebSocket API with API key requirement
+        # Create request validation models for WebSocket API
+        websocket_message_model = apigwv2.CfnModel(
+            self,
+            "WebSocketMessageModel",
+            api_id=self.websocket_api.ref,
+            content_type="application/json",
+            name="WebSocketMessageModel",
+            schema={
+                "$schema": "http://json-schema.org/draft-04/schema#",
+                "title": "WebSocket Message Schema",
+                "type": "object",
+                "properties": {
+                    "action": {
+                        "type": "string",
+                        "enum": ["create_job", "get_products", "ping", "subscribe", "unsubscribe"]
+                    },
+                    "model_id": {
+                        "type": "string",
+                        "pattern": "^[a-zA-Z0-9_-]{1,50}$"
+                    },
+                    "product_id": {
+                        "type": "string", 
+                        "pattern": "^[a-zA-Z0-9_-]{1,50}$"
+                    },
+                    "jobId": {
+                        "type": "string",
+                        "maxLength": 100
+                    },
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "maskType": {"type": "string", "enum": ["GARMENT"]},
+                            "mergeStyle": {"type": "string", "enum": ["BALANCED"]},
+                            "garmentClass": {"type": "string", "enum": ["TOP"]},
+                            "quality": {"type": "string", "enum": ["standard"]},
+                            "cfgScale": {"type": "number", "minimum": 1.0, "maximum": 20.0}
+                        },
+                        "additionalProperties": False
+                    }
+                },
+                "required": ["action"],
+                "additionalProperties": False
+            }
+        )
+
+        
+        # Add routes to WebSocket API with API key requirement and validation
         connect_route = apigwv2.CfnRoute(
             self,
             "ConnectRoute",
@@ -314,7 +507,9 @@ class CoreVTOStack(Stack):
             "DefaultRoute",
             api_id=self.websocket_api.ref,
             route_key="$default",
-            target=f"integrations/{message_integration.ref}"
+            target=f"integrations/{message_integration.ref}",
+            model_selection_expression="$request.body.action",
+            request_models={"$default": websocket_message_model.ref}
         )
         
         # Add dependencies for deployment
@@ -455,15 +650,14 @@ class CoreVTOStack(Stack):
             errors=["States.ALL"]
         ).next(update_completion)
 
-        # Create CloudWatch Log Group for Step Functions
-        from aws_cdk import aws_logs as logs
+
         
-        step_functions_log_group = logs.LogGroup(
+        step_functions_log_group = cloudwatch_logs.LogGroup(
             self,
             "VTOStepFunctionsLogGroup",
             log_group_name=f"/aws/stepfunctions/vto-processing",
             removal_policy=RemovalPolicy.DESTROY,
-            retention=logs.RetentionDays.ONE_WEEK
+            retention=cloudwatch_logs.RetentionDays.ONE_WEEK
         )
         
         self.state_machine = sfn.StateMachine(

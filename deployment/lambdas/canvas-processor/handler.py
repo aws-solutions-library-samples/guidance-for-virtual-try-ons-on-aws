@@ -122,7 +122,7 @@ def process_try_on(job_data):
         image_gen_config = {
             "numberOfImages": 1,
             "quality": parameters.get("quality", "standard"),
-            "cfgScale": parameters.get("cfgScale", 7.0),
+            "cfgScale": parameters.get("cfgScale", 4.0),
             "seed": randint(0, 2147483646)
         }
         

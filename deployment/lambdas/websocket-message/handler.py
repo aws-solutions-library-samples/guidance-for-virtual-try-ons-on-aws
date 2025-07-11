@@ -5,6 +5,7 @@ import uuid
 from datetime import datetime
 
 dynamodb = boto3.resource('dynamodb')
+s3 = boto3.client('s3')
 apigateway = boto3.client('apigatewaymanagementapi', 
                          endpoint_url=os.environ.get('WEBSOCKET_API_ENDPOINT', '').replace('wss://', 'https://'))
 
@@ -24,42 +25,69 @@ def lambda_handler(event, context):
             # Create a new VTO job
             try:
                 # Extract required parameters
-                model_picture_s3_url = body.get('model_picture_s3_url')
-                product_picture_s3_url = body.get('product_picture_s3_url')
+                model_id = body.get('model_id')
+                product_id = body.get('product_id')
                 parameters = body.get('parameters', {})
                 
-                if not model_picture_s3_url or not product_picture_s3_url:
+                if not model_id or not product_id:
                     response_message = {
                         'action': 'error',
-                        'error': 'Missing required parameters: model_picture_s3_url and product_picture_s3_url'
+                        'error': 'Missing required parameters: model_id and product_id'
                     }
                 else:
-                    # Generate unique job ID
-                    job_id = str(uuid.uuid4())
+                    # Validate and resolve model and product IDs to S3 URLs
+                    bucket_name = os.environ.get('BUCKET_NAME', 'vto-demo-bucket')
                     
-                    # Create job record in DynamoDB
-                    jobs_table = dynamodb.Table(os.environ.get('TABLE_NAME', 'virtual_try_on_jobs'))
+                    # Construct S3 URLs from IDs
+                    model_picture_s3_url = f"s3://{bucket_name}/models/{model_id}.jpg"
+                    product_picture_s3_url = f"s3://{bucket_name}/products/{product_id}.jpg"
                     
-                    job_item = {
-                        'id': job_id,
-                        'model_picture_s3_url': model_picture_s3_url,
-                        'product_picture_s3_url': product_picture_s3_url,
-                        'parameters': parameters,
-                        'connection_id': connection_id,
-                        'status': 'created',
-                        'created_at': datetime.now().isoformat()
-                    }
-                    
-                    jobs_table.put_item(Item=job_item)
-                    
-                    response_message = {
-                        'action': 'job_created',
-                        'jobId': job_id,
-                        'status': 'created',
-                        'message': 'VTO job created successfully. Processing will begin shortly.'
-                    }
-                    
-                    print(f"Created VTO job {job_id} for connection {connection_id}")
+                    # Validate that the model and product exist in S3
+                    try:
+                        # Check if model image exists
+                        s3.head_object(Bucket=bucket_name, Key=f"models/{model_id}.jpg")
+                        # Check if product image exists  
+                        s3.head_object(Bucket=bucket_name, Key=f"products/{product_id}.jpg")
+                        
+                        # Generate unique job ID
+                        job_id = str(uuid.uuid4())
+                        
+                        # Create job record in DynamoDB
+                        jobs_table = dynamodb.Table(os.environ.get('TABLE_NAME', 'virtual_try_on_jobs'))
+                        
+                        job_item = {
+                            'id': job_id,
+                            'model_id': model_id,
+                            'product_id': product_id,
+                            'model_picture_s3_url': model_picture_s3_url,
+                            'product_picture_s3_url': product_picture_s3_url,
+                            'parameters': parameters,
+                            'connection_id': connection_id,
+                            'status': 'created',
+                            'created_at': datetime.now().isoformat()
+                        }
+                        
+                        jobs_table.put_item(Item=job_item)
+                        
+                        response_message = {
+                            'action': 'job_created',
+                            'jobId': job_id,
+                            'status': 'created',
+                            'message': 'VTO job created successfully. Processing will begin shortly.'
+                        }
+                        
+                        print(f"Created VTO job {job_id} for connection {connection_id}")
+                        
+                    except s3.exceptions.NoSuchKey:
+                        response_message = {
+                            'action': 'error',
+                            'error': f'Model ID {model_id} or Product ID {product_id} not found'
+                        }
+                    except Exception as e:
+                        response_message = {
+                            'action': 'error',
+                            'error': f'Error validating model/product: {str(e)}'
+                        }
                     
             except Exception as e:
                 print(f"Error creating job: {str(e)}")
