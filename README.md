@@ -76,28 +76,10 @@ Required packages and tools:
 - AWS CLI v2
 - Git
 
-Install commands for Amazon Linux 2023:
-```bash
-# Install Python 3.12
-sudo yum install python3.12 -y
-
-# Install Node.js and npm
-curl -fsSL https://rpm.nodesource.com/setup_18.x | sudo bash -
-sudo yum install nodejs -y
-
-# Install AWS CLI v2
-curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip"
-unzip awscliv2.zip
-sudo ./aws/install
-
-# Install Git
-sudo yum install git -y
-```
-
-### Third-party tools
+### Tools
 
 - AWS CDK v2.x or higher
-- wscat (for WebSocket testing)
+- wscat (for WebSocket testing if needed)
 
 Install commands:
 ```bash
@@ -111,7 +93,7 @@ npm install -g wscat
 ### AWS account requirements
 
 - AWS account with appropriate IAM permissions for creating resources
-- Amazon Bedrock Canvas VTO model access enabled in your account
+- Amazon Nova Canvas model access enabled in your account
 - AWS CLI configured with credentials
 
 ### aws cdk bootstrap
@@ -124,13 +106,13 @@ cdk bootstrap aws://ACCOUNT-NUMBER/REGION
 
 ### Supported Regions
 
-This Guidance uses the Canvas VTO model hosted on Amazon Bedrock, which is not currently available in all AWS Regions. You must launch this solution in an AWS Region where Amazon Bedrock Canvas VTO model is available. For the most current availability, refer to the AWS Regional Services List.
+This Guidance uses the Amazon Canvas VTO model hosted on Amazon Bedrock, which is not currently available in all AWS Regions. You must launch this solution in an AWS Region where Amazon Nova Canvas model is available. For the most current availability, refer to the AWS Regional Services List.
 
 ## Deployment Steps 
 
 1. Clone the repo using command:
    ```bash
-   git clone https://github.com/xxxxxxxx
+   git clone https://github.com/aws-solutions-library-samples/guidance-for-virtual-try-ons-on-aws.git
    ```
 
 2. Navigate to the CDK directory:
@@ -280,7 +262,7 @@ Note: This will delete all resources including DynamoDB tables, Lambda functions
 
 - This Guidance creates public API endpoints protected by API key authentication. For production use, implement additional security measures such as request throttling and IP whitelisting and JWT Tokens authentication.
 - The solution processes one try-on request at a time per connection. For bulk processing, implement queuing mechanisms.
-- Amazon Bedrock Canvas VTO model pricing is usage-based. Monitor your usage to manage costs effectively.
+- Amazon Nova Canvas model pricing is usage-based. Monitor your usage to manage costs effectively.
 
 For any feedback, questions, or suggestions, please use the issues tab under this repo.
 
