@@ -5,40 +5,14 @@ import base64
 import logging
 from datetime import datetime
 from random import randint
+from decimal import Decimal
 
 # Initialize AWS clients
 s3 = boto3.client('s3')
 bedrock = boto3.client('bedrock-runtime', region_name='us-east-1')
 dynamodb = boto3.resource('dynamodb')  # Only for reading job data
-apigateway = None  # Will be initialized when needed for WebSocket notifications
 
 logging.basicConfig(format="[%(levelname)s] %(message)s", level=logging.INFO)
-
-def send_websocket_message(connection_id, message):
-    """Send message to WebSocket connection"""
-    global apigateway
-    
-    if not apigateway:
-        # Initialize API Gateway client with WebSocket endpoint
-        websocket_endpoint = os.environ.get('WEBSOCKET_API_ENDPOINT', '').replace('wss://', 'https://')
-        if websocket_endpoint:
-            apigateway = boto3.client('apigatewaymanagementapi', endpoint_url=websocket_endpoint)
-    
-    if not apigateway or not connection_id:
-        print(f"Cannot send WebSocket message - missing apigateway or connection_id")
-        return
-    
-    try:
-        apigateway.post_to_connection(
-            ConnectionId=connection_id,
-            Data=json.dumps(message)
-        )
-        print(f"Sent WebSocket message to {connection_id}: {message.get('action', 'unknown')}")
-    except Exception as e:
-        print(f"Error sending WebSocket message: {str(e)}")
-
-# Canvas processor should not send WebSocket notifications
-# All notifications will be handled by the result handler after S3 storage
 
 def process_try_on(job_data):
     """Process try-on request using Amazon Nova Canvas API (Step Functions handles DynamoDB updates)"""
@@ -99,8 +73,8 @@ def process_try_on(job_data):
             print(f"Error getting product image: {str(e)}")
             raise Exception(f"Could not retrieve product image: {str(e)}")
         
-        # Send analyzing status
-        update_job_status(job_id, "analyzing", connection_id)
+        # Status updates handled by Step Functions
+        print(f"Starting analysis for job {job_id}")
 
         # Build Nova Canvas API request
         virtual_try_on_params = {
@@ -118,11 +92,15 @@ def process_try_on(job_data):
             }
             virtual_try_on_params["garmentBasedMask"] = garment_mask
         
-        # Build image generation config
+        # Build image generation config (convert Decimal to float for JSON serialization)
+        cfg_scale = parameters.get("cfgScale", 4.0)
+        if isinstance(cfg_scale, Decimal):
+            cfg_scale = float(cfg_scale)
+            
         image_gen_config = {
             "numberOfImages": 1,
             "quality": parameters.get("quality", "standard"),
-            "cfgScale": parameters.get("cfgScale", 4.0),
+            "cfgScale": cfg_scale,
             "seed": randint(0, 2147483646)
         }
         
@@ -132,8 +110,8 @@ def process_try_on(job_data):
             "imageGenerationConfig": image_gen_config
         }
 
-        # Send generating status
-        update_job_status(job_id, "generating", connection_id)
+        # Status updates handled by Step Functions
+        print(f"Starting generation for job {job_id}")
         
         # Call Nova Canvas API via Bedrock
         print("Calling Nova Canvas API via Bedrock...")
@@ -189,9 +167,8 @@ def process_try_on(job_data):
     except Exception as e:
         error_msg = f"Error in process_try_on: {str(e)}"
         print(error_msg)
-        # Send error notification to WebSocket
-        send_status_notification(job_data['id'], "error", job_data.get('connection_id'), error_msg)
-        # Re-raise for Step Functions to handle
+        # Error handling delegated to Step Functions
+        print(f"Error in canvas processing: {error_msg}")
         raise Exception(error_msg)
 
 def lambda_handler(event, context):

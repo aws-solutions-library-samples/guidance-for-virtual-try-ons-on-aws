@@ -185,13 +185,15 @@ To validate successful deployment:
 You can use the optional frontend S3 Storage Browser frontend to perform bulk uploads or upload manually via CLI : 
 
 ```bash
-# Upload model images to S3
-aws s3 cp ./your-models/ s3://your-bucket-name/models/ --recursive
+# Upload model images to S3 (use descriptive IDs as filenames)
+aws s3 cp woman-standing-01.jpg s3://your-bucket-name/models/
+aws s3 cp man-casual-02.jpg s3://your-bucket-name/models/
 ```
 
 ```bash
-# Upload product images to S3
-aws s3 cp ./your-products/ s3://your-bucket-name/products/ --recursive
+# Upload product images to S3 (use descriptive IDs as filenames)
+aws s3 cp red-dress-medium.jpg s3://your-bucket-name/products/
+aws s3 cp blue-jeans-large.jpg s3://your-bucket-name/products/
 ```
 
 ### Test virtual try-on via WebSocket
@@ -202,8 +204,8 @@ wscat -c "wss://abc123.execute-api.us-east-1.amazonaws.com/prod" \
   -H "x-api-key: your-api-key-here" \
   -x '{
     "action": "create_job",
-    "model_picture_s3_url": "s3://vto-demo-bucket-123456789012-us-east-1/models/woman.jpg",
-    "product_picture_s3_url": "s3://vto-demo-bucket-123456789012-us-east-1/products/dress.jpg",
+    "model_id": "woman-standing-01",
+    "product_id": "red-dress-medium",
     "parameters": {
       "maskType": "GARMENT",
       "mergeStyle": "BALANCED", 
@@ -214,19 +216,35 @@ wscat -c "wss://abc123.execute-api.us-east-1.amazonaws.com/prod" \
   }'
 ```
 
-Available Parameters: 
+## API Parameters
 
-maskType: "GARMENT" (default)
-mergeStyle: "BALANCED" (default)
-garmentClass: "TOP" (default) - for garment-based masks
-quality: "standard" (default)
-cfgScale: 4.0 (default) - CFG scale for generation
+**Required Parameters:**
+- `action`: `"create_job"` - Action type
+- `model_id`: String (1-50 chars, alphanumeric + underscore/dash) - ID of the model image
+- `product_id`: String (1-50 chars, alphanumeric + underscore/dash) - ID of the product image
+
+**File Organization:**
+- Model images: `s3://bucket-name/models/{model_id}.jpg`
+- Product images: `s3://bucket-name/products/{product_id}.jpg`
+- Results: `s3://bucket-name/results/{job_id}-{timestamp}.jpg`
+
+**File Naming Examples:**
+- Model files: `woman-standing-01.jpg`, `man-casual-02.jpg`
+- Product files: `red-dress-medium.jpg`, `blue-jeans-large.jpg`
+- Result files: `job-abc123-1704067200.jpg` (auto-generated)
+
+**Optional VTO Parameters:**
+- `maskType`: `"GARMENT"` (default)
+- `mergeStyle`: `"BALANCED"` (default) 
+- `garmentClass`: `"TOP"` (default) - for garment-based masks
+- `quality`: `"standard"` (default)
+- `cfgScale`: `4.0` (default) - CFG scale for generation
 
 Please refer to the Amazon Nova Canvas documentation to read more about the available parameters.
 
 ### Expected output
 
-`{"status": "completed", "jobId": "test-123", "resultUrl": "s3://bucket/results/result.jpg", "message": "Try-on ready for viewing"}`
+`{"status": "completed", "jobId": "test-123", "resultUrl": "s3://bucket/results/test-123-1234567890.jpg", "message": "Try-on ready for viewing"}`
 
 The entire process typically takes 7-11 seconds end-to-end.
 
@@ -248,7 +266,7 @@ To remove all resources created by this Guidance:
 
 1. Empty the S3 bucket (required before deletion):
    ```bash
-   aws s3 rm s3://your-bucket-name --recursive
+   aws s3 rm s3://vto-demo-bucket-{account-id}-{region} --recursive
    ```
 
 2. Navigate to the CDK directory:
