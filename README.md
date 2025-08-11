@@ -4,19 +4,31 @@
 
 ### Required
 
-1. [Overview](#overview-required)
+1. [Overview](#overview)
     - [Cost](#cost)
-2. [Prerequisites](#prerequisites-required)
-    - [Operating System](#operating-system-required)
-3. [Deployment Steps](#deployment-steps-required)
-4. [Deployment Validation](#deployment-validation-required)
-5. [Running the Guidance](#running-the-guidance-required)
-6. [Next Steps](#next-steps-required)
-7. [Cleanup](#cleanup-required)
+2. [Prerequisites](#prerequisites)
+    - [Operating System](#operating-system)
+    - [Tools](#tools)
+    - [AWS account requirements](#aws-account-requirements)
+    - [aws cdk bootstrap](#aws-cdk-bootstrap)
+    - [Supported Regions](#supported-regions)
+3. [Deployment Steps](#deployment-steps)
+4. [Deployment Validation](#deployment-validation)
+5. [Running the Guidance](#running-the-guidance)
+    - [Guidance inputs](#guidance-inputs)
+    - [Upload sample products](#upload-sample-products)
+    - [Test virtual try-on via WebSocket](#test-virtual-try-on-via-websocket)
+    - [API Parameters](#api-parameters)
+    - [Expected output](#expected-output)
+    - [Output description](#output-description)
+6. [Next Steps](#next-steps)
+7. [Cleanup](#cleanup)
 
 ***Optional***
 
 8. [FAQ, known issues, additional considerations, and limitations](#faq-known-issues-additional-considerations-and-limitations-optional)
+    - [Known issues](#known-issues)
+    - [Additional considerations](#additional-considerations)
 9. [Revisions](#revisions-optional)
 10. [Notices](#notices-optional)
 11. [Authors](#authors-optional)
@@ -28,7 +40,7 @@ This Guidance addresses a critical challenge in online retail: every fourth piec
 The solution leverages Amazon Bedrock's Canvas VTO model combined with AWS serverless architecture to provide accurate, fast product try-on experiences while maintaining scalability and reliability for production environments. Using computer vision and pose detection, the system generates masks and preserves brand elements and fabric patterns during the try-on process.
 
 ### Architecture Diagram
-[Architecture diagram would be inserted here from assets/images folder]
+![Virtual Try-On Architecture](assets/architecture.png)
 
 **Architecture Flow:**
 1. Customer uploads product and model photos to Amazon S3 and establishes WebSocket connection through API Gateway
@@ -51,7 +63,8 @@ The following table provides a sample cost breakdown for deploying this Guidance
 
 | AWS service | Dimensions | Cost [USD] |
 | ----------- | ------------ | ------------ |
-| Amazon Bedrock | 1,000,000 VTO model invocations | TBD |
+| Amazon Bedrock (Nova Canvas) | 1,000,000 VTO model invocations | $ 40,000.00 |
+| AWS WAF | Web ACL + 2 rules + 1M requests | $ 6.60 |
 | Amazon S3 | Storage and requests for 1M images | $ 10.00 |
 | Amazon API Gateway | 1,000,000 WebSocket messages | $ 1.66 |
 | AWS Lambda | 1,000,000 invocations | $ 81.37 |
@@ -61,7 +74,7 @@ The following table provides a sample cost breakdown for deploying this Guidance
 | AWS Step Functions | 1,000,000 state transitions | $ 74.90 |
 | Amazon SQS | 1,000,000 messages | $ 0.00 |
 | Amazon Cognito | 200 active users | $ 10.00 |
-| **Total (excluding Bedrock)** | | **$ 1,420.00** |
+| **Total** | | **$ 41,188.91** |
 
 ## Prerequisites 
 
@@ -125,12 +138,7 @@ This Guidance uses the Amazon Canvas VTO model hosted on Amazon Bedrock, which i
    pip install -r requirements.txt
    ```
 
-4. Bootstrap CDK (if first time):
-   ```bash
-   cdk bootstrap
-   ```
-
-5. Deploy the CDK stack:
+4. Deploy the CDK stack:
    ```bash
    cdk deploy
    ```
