@@ -5,6 +5,7 @@ import uuid
 from datetime import datetime
 
 dynamodb = boto3.resource('dynamodb')
+s3 = boto3.client('s3')
 apigateway = boto3.client('apigatewaymanagementapi', 
                          endpoint_url=os.environ.get('WEBSOCKET_API_ENDPOINT', '').replace('wss://', 'https://'))
 
@@ -24,42 +25,89 @@ def lambda_handler(event, context):
             # Create a new VTO job
             try:
                 # Extract required parameters
-                model_picture_s3_url = body.get('model_picture_s3_url')
-                product_picture_s3_url = body.get('product_picture_s3_url')
+                model_id = body.get('model_id')
+                product_id = body.get('product_id')
                 parameters = body.get('parameters', {})
                 
-                if not model_picture_s3_url or not product_picture_s3_url:
+                if not model_id or not product_id:
                     response_message = {
                         'action': 'error',
-                        'error': 'Missing required parameters: model_picture_s3_url and product_picture_s3_url'
+                        'error': 'Missing required parameters: model_id and product_id'
                     }
                 else:
-                    # Generate unique job ID
-                    job_id = str(uuid.uuid4())
+                    # Look up model and product in their respective DynamoDB tables
+                    models_table = dynamodb.Table(os.environ.get('MODELS_TABLE_NAME', 'vto-models'))
+                    products_table = dynamodb.Table(os.environ.get('PRODUCTS_TABLE_NAME', 'vto-products'))
                     
-                    # Create job record in DynamoDB
-                    jobs_table = dynamodb.Table(os.environ.get('TABLE_NAME', 'virtual_try_on_jobs'))
+                    model_picture_s3_url = None
+                    product_picture_s3_url = None
+                    missing = []
                     
-                    job_item = {
-                        'id': job_id,
-                        'model_picture_s3_url': model_picture_s3_url,
-                        'product_picture_s3_url': product_picture_s3_url,
-                        'parameters': parameters,
-                        'connection_id': connection_id,
-                        'status': 'created',
-                        'created_at': datetime.now().isoformat()
-                    }
+                    # Look up model in models table
+                    try:
+                        model_response = models_table.get_item(Key={'model_id': model_id})
+                        if 'Item' in model_response:
+                            model_picture_s3_url = model_response['Item'].get('model_picture_s3_url')
+                        else:
+                            missing.append(f"model '{model_id}'")
+                    except Exception as e:
+                        print(f"Error looking up model {model_id}: {str(e)}")
+                        missing.append(f"model '{model_id}'")
                     
-                    jobs_table.put_item(Item=job_item)
+                    # Look up product in products table
+                    try:
+                        product_response = products_table.get_item(Key={'product_id': product_id})
+                        if 'Item' in product_response:
+                            product_picture_s3_url = product_response['Item'].get('product_picture_s3_url')
+                        else:
+                            missing.append(f"product '{product_id}'")
+                    except Exception as e:
+                        print(f"Error looking up product {product_id}: {str(e)}")
+                        missing.append(f"product '{product_id}'")
                     
-                    response_message = {
-                        'action': 'job_created',
-                        'jobId': job_id,
-                        'status': 'created',
-                        'message': 'VTO job created successfully. Processing will begin shortly.'
-                    }
-                    
-                    print(f"Created VTO job {job_id} for connection {connection_id}")
+                    # Check if both were found
+                    if missing:
+                        response_message = {
+                            'action': 'error',
+                            'error': f'Not found in database: {" and ".join(missing)}'
+                        }
+                    else:
+                        # Both found, proceed with job creation
+                        try:
+                            # Generate unique job ID
+                            job_id = str(uuid.uuid4())
+                            
+                            # Create job record in DynamoDB
+                            jobs_table = dynamodb.Table(os.environ.get('TABLE_NAME', 'virtual_try_on_jobs'))
+                            
+                            job_item = {
+                                'id': job_id,
+                                'model_id': model_id,
+                                'product_id': product_id,
+                                'model_picture_s3_url': model_picture_s3_url,
+                                'product_picture_s3_url': product_picture_s3_url,
+                                'parameters': parameters,
+                                'connection_id': connection_id,
+                                'status': 'created',
+                                'created_at': datetime.now().isoformat()
+                            }
+                            
+                            jobs_table.put_item(Item=job_item)
+                            
+                            response_message = {
+                                'action': 'job_created',
+                                'jobId': job_id,
+                                'status': 'created',
+                                'message': 'VTO job created successfully. Processing will begin shortly.'
+                            }
+                            
+                            print(f"Created VTO job {job_id} for connection {connection_id}")
+                            
+                        except Exception as e:
+                            response_message = {
+                                'action': 'error',
+                                'error': f'Error creating job: {str(e)}'
+                            }
                     
             except Exception as e:
                 print(f"Error creating job: {str(e)}")
@@ -71,7 +119,7 @@ def lambda_handler(event, context):
         elif action == 'get_products':
             # Get available products from catalog
             try:
-                products_table = dynamodb.Table(os.environ.get('PRODUCTS_TABLE_NAME', 'products'))
+                products_table = dynamodb.Table(os.environ.get('PRODUCTS_TABLE_NAME', 'vto-products'))
                 
                 # Scan products table (in production, consider pagination)
                 products_response = products_table.scan()

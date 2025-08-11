@@ -4,19 +4,31 @@
 
 ### Required
 
-1. [Overview](#overview-required)
+1. [Overview](#overview)
     - [Cost](#cost)
-2. [Prerequisites](#prerequisites-required)
-    - [Operating System](#operating-system-required)
-3. [Deployment Steps](#deployment-steps-required)
-4. [Deployment Validation](#deployment-validation-required)
-5. [Running the Guidance](#running-the-guidance-required)
-6. [Next Steps](#next-steps-required)
-7. [Cleanup](#cleanup-required)
+2. [Prerequisites](#prerequisites)
+    - [Operating System](#operating-system)
+    - [Tools](#tools)
+    - [AWS account requirements](#aws-account-requirements)
+    - [aws cdk bootstrap](#aws-cdk-bootstrap)
+    - [Supported Regions](#supported-regions)
+3. [Deployment Steps](#deployment-steps)
+4. [Deployment Validation](#deployment-validation)
+5. [Running the Guidance](#running-the-guidance)
+    - [Guidance inputs](#guidance-inputs)
+    - [Upload sample products](#upload-sample-products)
+    - [Test virtual try-on via WebSocket](#test-virtual-try-on-via-websocket)
+    - [API Parameters](#api-parameters)
+    - [Expected output](#expected-output)
+    - [Output description](#output-description)
+6. [Next Steps](#next-steps)
+7. [Cleanup](#cleanup)
 
 ***Optional***
 
 8. [FAQ, known issues, additional considerations, and limitations](#faq-known-issues-additional-considerations-and-limitations-optional)
+    - [Known issues](#known-issues)
+    - [Additional considerations](#additional-considerations)
 9. [Revisions](#revisions-optional)
 10. [Notices](#notices-optional)
 11. [Authors](#authors-optional)
@@ -28,7 +40,7 @@ This Guidance addresses a critical challenge in online retail: every fourth piec
 The solution leverages Amazon Bedrock's Canvas VTO model combined with AWS serverless architecture to provide accurate, fast product try-on experiences while maintaining scalability and reliability for production environments. Using computer vision and pose detection, the system generates masks and preserves brand elements and fabric patterns during the try-on process.
 
 ### Architecture Diagram
-[Architecture diagram would be inserted here from assets/images folder]
+![Virtual Try-On Architecture](assets/architecture.png)
 
 **Architecture Flow:**
 1. Customer uploads product and model photos to Amazon S3 and establishes WebSocket connection through API Gateway
@@ -47,21 +59,27 @@ _We recommend creating a [Budget](https://docs.aws.amazon.com/cost-management/la
 
 ### Sample Cost Table
 
-The following table provides a sample cost breakdown for deploying this Guidance with the default parameters in the US East (N. Virginia) Region for one month (1 million requests).
+For a single VTO query the total cost is **$0.0402**. The following table details the price of a single query in dollars ($):
 
-| AWS service | Dimensions | Cost [USD] |
-| ----------- | ------------ | ------------ |
-| Amazon Bedrock | 1,000,000 VTO model invocations | TBD |
-| Amazon S3 | Storage and requests for 1M images | $ 10.00 |
-| Amazon API Gateway | 1,000,000 WebSocket messages | $ 1.66 |
-| AWS Lambda | 1,000,000 invocations | $ 81.37 |
-| Amazon DynamoDB | Read/write operations and storage | $ 1.68 |
-| Amazon DynamoDB Streams | 1,000,000 stream records | $ 0.20 |
-| Amazon Rekognition | 1,000,000 image analyses | $ 962.50 |
-| AWS Step Functions | 1,000,000 state transitions | $ 74.90 |
-| Amazon SQS | 1,000,000 messages | $ 0.00 |
-| Amazon Cognito | 200 active users | $ 10.00 |
-| **Total (excluding Bedrock)** | | **$ 1,420.00** |
+| AWS Service | Price per single query in $ | Link for more pricing information |
+| ----------- | ---------------------------- | --------------------------------- |
+| Amazon Bedrock - Nova Canvas Standard 1024x1024 | 0.04 | https://aws.amazon.com/bedrock/pricing/ |
+| Amazon Simple Storage Service (Amazon S3)* | 0.0000119 | https://aws.amazon.com/s3/pricing/ |
+| Amazon API Gateway | 0.00000166 | https://aws.amazon.com/api-gateway/pricing/ |
+| AWS Lambda | 0.00008137 | https://aws.amazon.com/lambda/pricing/ |
+| Amazon DynamoDB** | 0.0000025 | https://aws.amazon.com/dynamodb/pricing/ |
+| Amazon DynamoDB Stream | 0.0000002 | https://aws.amazon.com/dynamodb/pricing/ |
+| AWS Step Functions | 0.000075 | https://aws.amazon.com/step-functions/pricing/ |
+| Amazon Simple Queue Service (Amazon SQS) | 0 | https://aws.amazon.com/sqs/pricing/ |
+| Amazon Cognito*** | 0.00001 | https://aws.amazon.com/cognito/pricing/ |
+| AWS WAF**** | 0.0000066 | https://aws.amazon.com/waf/pricing/ |
+| **Total** | **0.0402** | |
+
+**Notes:**
+- *S3 Storage is not included in the cost
+- **The storage of the DynamoDB is not taken into account. Initial write cost not taken into account and will vary depending on the number of products stored in the vto-products table and vto-models table. Average estimated write cost ≤ 1KB.
+- ***Based on 200 active users per month
+- ****WAF cost includes Web ACL ($5/month), 2 rules ($2/month), and request processing ($0.60/1M requests) amortized per query
 
 ## Prerequisites 
 
@@ -125,12 +143,7 @@ This Guidance uses the Amazon Canvas VTO model hosted on Amazon Bedrock, which i
    pip install -r requirements.txt
    ```
 
-4. Bootstrap CDK (if first time):
-   ```bash
-   cdk bootstrap
-   ```
-
-5. Deploy the CDK stack:
+4. Deploy the CDK stack:
    ```bash
    cdk deploy
    ```
@@ -185,13 +198,15 @@ To validate successful deployment:
 You can use the optional frontend S3 Storage Browser frontend to perform bulk uploads or upload manually via CLI : 
 
 ```bash
-# Upload model images to S3
-aws s3 cp ./your-models/ s3://your-bucket-name/models/ --recursive
+# Upload model images to S3 (use descriptive IDs as filenames)
+aws s3 cp woman-standing-01.jpg s3://your-bucket-name/models/
+aws s3 cp man-casual-02.jpg s3://your-bucket-name/models/
 ```
 
 ```bash
-# Upload product images to S3
-aws s3 cp ./your-products/ s3://your-bucket-name/products/ --recursive
+# Upload product images to S3 (use descriptive IDs as filenames)
+aws s3 cp red-dress-medium.jpg s3://your-bucket-name/products/
+aws s3 cp blue-jeans-large.jpg s3://your-bucket-name/products/
 ```
 
 ### Test virtual try-on via WebSocket
@@ -202,8 +217,8 @@ wscat -c "wss://abc123.execute-api.us-east-1.amazonaws.com/prod" \
   -H "x-api-key: your-api-key-here" \
   -x '{
     "action": "create_job",
-    "model_picture_s3_url": "s3://vto-demo-bucket-123456789012-us-east-1/models/woman.jpg",
-    "product_picture_s3_url": "s3://vto-demo-bucket-123456789012-us-east-1/products/dress.jpg",
+    "model_id": "woman-standing-01",
+    "product_id": "red-dress-medium",
     "parameters": {
       "maskType": "GARMENT",
       "mergeStyle": "BALANCED", 
@@ -214,19 +229,35 @@ wscat -c "wss://abc123.execute-api.us-east-1.amazonaws.com/prod" \
   }'
 ```
 
-Available Parameters: 
+## API Parameters
 
-maskType: "GARMENT" (default)
-mergeStyle: "BALANCED" (default)
-garmentClass: "TOP" (default) - for garment-based masks
-quality: "standard" (default)
-cfgScale: 4.0 (default) - CFG scale for generation
+**Required Parameters:**
+- `action`: `"create_job"` - Action type
+- `model_id`: String (1-50 chars, alphanumeric + underscore/dash) - ID of the model image
+- `product_id`: String (1-50 chars, alphanumeric + underscore/dash) - ID of the product image
+
+**File Organization:**
+- Model images: `s3://bucket-name/models/{model_id}.jpg`
+- Product images: `s3://bucket-name/products/{product_id}.jpg`
+- Results: `s3://bucket-name/results/{job_id}-{timestamp}.jpg`
+
+**File Naming Examples:**
+- Model files: `woman-standing-01.jpg`, `man-casual-02.jpg`
+- Product files: `red-dress-medium.jpg`, `blue-jeans-large.jpg`
+- Result files: `job-abc123-1704067200.jpg` (auto-generated)
+
+**Optional VTO Parameters:**
+- `maskType`: `"GARMENT"` (default)
+- `mergeStyle`: `"BALANCED"` (default) 
+- `garmentClass`: `"TOP"` (default) - for garment-based masks
+- `quality`: `"standard"` (default)
+- `cfgScale`: `4.0` (default) - CFG scale for generation
 
 Please refer to the Amazon Nova Canvas documentation to read more about the available parameters.
 
 ### Expected output
 
-`{"status": "completed", "jobId": "test-123", "resultUrl": "s3://bucket/results/result.jpg", "message": "Try-on ready for viewing"}`
+`{"status": "completed", "jobId": "test-123", "resultUrl": "s3://bucket/results/test-123-1234567890.jpg", "message": "Try-on ready for viewing"}`
 
 The entire process typically takes 7-11 seconds end-to-end.
 
@@ -248,7 +279,7 @@ To remove all resources created by this Guidance:
 
 1. Empty the S3 bucket (required before deletion):
    ```bash
-   aws s3 rm s3://your-bucket-name --recursive
+   aws s3 rm s3://vto-demo-bucket-{account-id}-{region} --recursive
    ```
 
 2. Navigate to the CDK directory:

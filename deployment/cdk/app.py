@@ -31,21 +31,14 @@ NagSuppressions.add_stack_suppressions(
             "reason": "use AWS managed policies from cdk defaults"
         },
         {
+            "id": "AwsSolutions-DDB3",
+            "reason": "Point-in-time recovery disabled for cost optimization in solution guidance, product and jobs table are generated on the fly and not critical. Enable PITR for critical data in production."
+        },
+        {
             "id": "AwsSolutions-APIG4",
-            "reason": "WebSocket API does not require authorization for this use case. No non-public method, fine for a sample. Customers should implement an authorizer of their choosing."
-        },
-        {
-            "id": "AwsSolutions-APIG1",
-            "reason": "WebSocket API access logging not required for this sample. Would incur additional cost."
-        },
-        {
-            "id": "AwsSolutions-APIG3",
-            "reason": "WebSocket API WAF not required for this demo"
-        },
-        {
-            "id": "AwsSolutions-APIG6",
-            "reason": "Access logging would incur additional cost. Not required for a sample"
+            "reason": "WebSocket disconnect and default routes do not require authorization - only connect route requires API key authentication"
         }
+
     ]
 )
 
