@@ -59,22 +59,27 @@ _We recommend creating a [Budget](https://docs.aws.amazon.com/cost-management/la
 
 ### Sample Cost Table
 
-The following table provides a sample cost breakdown for deploying this Guidance with the default parameters in the US East (N. Virginia) Region for one month (1 million requests).
+For a single VTO query the total cost is **$0.0402**. The following table details the price of a single query in dollars ($):
 
-| AWS service | Dimensions | Cost [USD] |
-| ----------- | ------------ | ------------ |
-| Amazon Bedrock (Nova Canvas) | 1,000,000 VTO model invocations | $ 40,000.00 |
-| AWS WAF | Web ACL + 2 rules + 1M requests | $ 6.60 |
-| Amazon S3 | Storage and requests for 1M images | $ 10.00 |
-| Amazon API Gateway | 1,000,000 WebSocket messages | $ 1.66 |
-| AWS Lambda | 1,000,000 invocations | $ 81.37 |
-| Amazon DynamoDB | Read/write operations and storage | $ 1.68 |
-| Amazon DynamoDB Streams | 1,000,000 stream records | $ 0.20 |
-| Amazon Rekognition | 1,000,000 image analyses | $ 962.50 |
-| AWS Step Functions | 1,000,000 state transitions | $ 74.90 |
-| Amazon SQS | 1,000,000 messages | $ 0.00 |
-| Amazon Cognito | 200 active users | $ 10.00 |
-| **Total** | | **$ 41,188.91** |
+| AWS Service | Price per single query in $ | Link for more pricing information |
+| ----------- | ---------------------------- | --------------------------------- |
+| Amazon Bedrock - Nova Canvas Standard 1024x1024 | 0.04 | https://aws.amazon.com/bedrock/pricing/ |
+| Amazon Simple Storage Service (Amazon S3)* | 0.0000119 | https://aws.amazon.com/s3/pricing/ |
+| Amazon API Gateway | 0.00000166 | https://aws.amazon.com/api-gateway/pricing/ |
+| AWS Lambda | 0.00008137 | https://aws.amazon.com/lambda/pricing/ |
+| Amazon DynamoDB** | 0.0000025 | https://aws.amazon.com/dynamodb/pricing/ |
+| Amazon DynamoDB Stream | 0.0000002 | https://aws.amazon.com/dynamodb/pricing/ |
+| AWS Step Functions | 0.000075 | https://aws.amazon.com/step-functions/pricing/ |
+| Amazon Simple Queue Service (Amazon SQS) | 0 | https://aws.amazon.com/sqs/pricing/ |
+| Amazon Cognito*** | 0.00001 | https://aws.amazon.com/cognito/pricing/ |
+| AWS WAF**** | 0.0000066 | https://aws.amazon.com/waf/pricing/ |
+| **Total** | **0.0402** | |
+
+**Notes:**
+- *S3 Storage is not included in the cost
+- **The storage of the DynamoDB is not taken into account. Initial write cost not taken into account and will vary depending on the number of products stored in the vto-products table and vto-models table. Average estimated write cost ≤ 1KB.
+- ***Based on 200 active users per month
+- ****WAF cost includes Web ACL ($5/month), 2 rules ($2/month), and request processing ($0.60/1M requests) amortized per query
 
 ## Prerequisites 
 
