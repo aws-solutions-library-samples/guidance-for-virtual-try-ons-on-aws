@@ -23,9 +23,6 @@
     - [Output description](#output-description)
 6. [Next Steps](#next-steps)
 7. [Cleanup](#cleanup)
-
-***Optional***
-
 8. [FAQ, known issues, additional considerations, and limitations](#faq-known-issues-additional-considerations-and-limitations-optional)
     - [Known issues](#known-issues)
     - [Additional considerations](#additional-considerations)
