@@ -257,12 +257,6 @@ wscat -c "wss://your-api-id.execute-api.us-east-1.amazonaws.com/prod" -H "x-api-
 
 The API will return a job ID immediately, and after a few seconds of processing, you'll receive an S3 pre-signed URL with the virtual try-on result.
 
-
-**Simple ping test:**
-```
-{"action": "ping"}
-```
-
 ## WebSocket API Actions
 
 The WebSocket API supports the following actions:
