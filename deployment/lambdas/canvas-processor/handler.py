@@ -20,9 +20,7 @@ def process_try_on(job_data):
         job_id = job_data['id']
         connection_id = job_data.get('connection_id')
         bucket_name = os.environ['BUCKET_NAME']
-        
-        # Canvas processor focuses only on processing, no status notifications
-        
+                
         # Extract image URLs and parameters
         model_image_url = job_data.get('model_picture_s3_url')
         product_image_url = job_data.get('product_picture_s3_url')
@@ -88,7 +86,7 @@ def process_try_on(job_data):
         mask_type = parameters.get("maskType", "GARMENT")
         if mask_type == "GARMENT":
             garment_mask = {
-                "garmentClass": parameters.get("garmentClass", "TOP")
+                "garmentClass": parameters.get("garmentClass", "UPPER_BODY")
             }
             virtual_try_on_params["garmentBasedMask"] = garment_mask
         

@@ -23,9 +23,6 @@
     - [Output description](#output-description)
 6. [Next Steps](#next-steps)
 7. [Cleanup](#cleanup)
-
-***Optional***
-
 8. [FAQ, known issues, additional considerations, and limitations](#faq-known-issues-additional-considerations-and-limitations-optional)
     - [Known issues](#known-issues)
     - [Additional considerations](#additional-considerations)
@@ -35,7 +32,7 @@
 
 ## Overview 
 
-This Guidance addresses a critical challenge in online retail: every fourth piece of clothing bought online is returned, contributing to America's $428 billion returns problem. Each return not only increases processing costs but adds 30% more carbon emissions than the original delivery. Virtual Try-On technology directly addresses this challenge by letting customers accurately visualize products before purchase using just a photo upload and product selection.
+This Guidance addresses a critical challenge in online retail: every fourth piece of clothing bought online is returned, contributing to America's [$428 billion returns problem](https://www.mckinsey.com/industries/retail/our-insights/returning-to-order-improving-returns-management-for-apparel-companies). Each return not only increases processing costs but adds [30% more carbon emissions](https://www.nature.com/articles/s41558-021-01246-9) than the original delivery. Virtual Try-On technology directly addresses this challenge by letting customers accurately visualize products before purchase using just a photo upload and product selection.
 
 The solution leverages Amazon Bedrock's Canvas VTO model combined with AWS serverless architecture to provide accurate, fast product try-on experiences while maintaining scalability and reliability for production environments. Using computer vision and pose detection, the system generates masks and preserves brand elements and fabric patterns during the try-on process.
 
@@ -138,8 +135,10 @@ This Guidance uses the Amazon Canvas VTO model hosted on Amazon Bedrock, which i
    cd deployment/cdk
    ```
 
-3. Install Python dependencies:
+3. Create and activate a Python virtual environment:
    ```bash
+   python3 -m venv venv
+   source venv/bin/activate  # On Windows: venv\Scripts\activate
    pip install -r requirements.txt
    ```
 
@@ -160,19 +159,37 @@ This Guidance uses the Amazon Canvas VTO model hosted on Amazon Bedrock, which i
    aws apigateway get-api-key --api-key <API_KEY_ID> --include-value --query 'value' --output text
    ```
 
-8. (OPTIONAL) Update the frontend configuration file `deployment/s3-browser-frontend/amplify/backend.ts`:
+8. (OPTIONAL) Deploy the S3 Storage Browser Frontend:
+   
+   The frontend provides a web interface for uploading and managing model/product images. To deploy it:
+   
+   a. Update the configuration file `deployment/s3-browser-frontend/amplify/backend.ts`:
    ```javascript
    // Replace this line:
    bucketArn: 'arn:aws:s3:::vto-demo-bucket-{your-account-number}-{region}',
    // With actual bucket name from CDK output:
    bucketArn: 'arn:aws:s3:::vto-demo-bucket-123456789012-us-east-1',
    ```
-
-9. (OPTIONAL) Deploy the frontend:
+   
+   b. Install dependencies and deploy the frontend:
    ```bash
    cd deployment/s3-browser-frontend
-   npx ampx sandbox --once
+   npm install
+   npm install @aws-amplify/backend-cli
+   npx ampx sandbox
    ```
+   
+   c. Start the development server:
+   ```bash
+   npm run dev
+   ```
+   
+   This creates a temporary Amplify environment with S3 storage browser capabilities for easy file uploads. The `npm run dev` command starts the local development server, accessible at `http://localhost:5173`.
+
+   **Frontend Interface:**
+   ![S3 Browser Landing Page](assets/browser-index.png)
+   
+   The frontend provides an intuitive interface showing the S3 bucket structure with separate folders for models and products.
 
 ## Deployment Validation 
 
@@ -195,38 +212,105 @@ To validate successful deployment:
 
 ### Upload sample products
 
-You can use the optional frontend S3 Storage Browser frontend to perform bulk uploads or upload manually via CLI : 
+We provide a model.png and black-top.png model and product examples in the assets folder which you can use to test the solution. 
+
+You first need to upload the assets to the S3 Bucket so they can be referenced in the API call. You can use the optional frontend S3 Storage Browser frontend to perform bulk uploads or upload manually via CLI:
+
+**Using the Frontend Interface:**
+![Products Folder View](assets/products-folder.png)
+
+Navigate to the products folder and click the upload button to add your product images.
+
+![Successful Upload](assets/upload-files.png)
+
+After uploading the black-top.png to the products folder, repeat the same process in the models folder for the model image. 
+
+**Alternatively, you can use the AWS CLI if you prefer:**
 
 ```bash
 # Upload model images to S3 (use descriptive IDs as filenames)
-aws s3 cp woman-standing-01.jpg s3://your-bucket-name/models/
-aws s3 cp man-casual-02.jpg s3://your-bucket-name/models/
+aws s3 cp assets/model.png s3://your-bucket-name/models/model.png
+aws s3 cp assets/black-top.png s3://your-bucket-name/models/black-top.png
 ```
 
 ```bash
-# Upload product images to S3 (use descriptive IDs as filenames)
-aws s3 cp red-dress-medium.jpg s3://your-bucket-name/products/
-aws s3 cp blue-jeans-large.jpg s3://your-bucket-name/products/
+# Upload product images to S3 (use descriptive IDs as filenames)  
+aws s3 cp assets/black-top.png s3://your-bucket-name/products/black-top.png
+aws s3 cp assets/model.png s3://your-bucket-name/products/model.png
 ```
 
 ### Test virtual try-on via WebSocket
 
+**Step 1: Connect to WebSocket**
 ```bash
-# Connect and send request
-wscat -c "wss://abc123.execute-api.us-east-1.amazonaws.com/prod" \
-  -H "x-api-key: your-api-key-here" \
-  -x '{
-    "action": "create_job",
-    "model_id": "woman-standing-01",
-    "product_id": "red-dress-medium",
-    "parameters": {
-      "maskType": "GARMENT",
-      "mergeStyle": "BALANCED", 
-      "garmentClass": "TOP",
-      "quality": "standard",
-      "cfgScale": 4.0
-    }
-  }'
+wscat -c "wss://your-api-id.execute-api.us-east-1.amazonaws.com/prod" -H "x-api-key: your-actual-api-key"
+```
+
+**Step 2: Send VTO request (once connected)**
+```
+{"action": "create_job","model_id": "model","product_id": "black-top","parameters": {"maskType": "GARMENT","mergeStyle": "BALANCED", "garmentClass": "UPPER_BODY","quality": "standard","cfgScale": 4}}
+```
+
+**API Response Example:**
+
+![API Result Screenshot](assets/api-result-screenshot.png)
+
+The API will return a job ID immediately, and after a few seconds of processing, you'll receive an S3 pre-signed URL with the virtual try-on result.
+
+## WebSocket API Actions
+
+The WebSocket API supports the following actions:
+
+### **1. Ping Test**
+Test WebSocket connection health:
+```json
+{"action": "ping"}
+```
+**Response:** `{"action": "pong", "timestamp": "2025-01-15T10:30:00.000Z"}`
+
+### **2. Create VTO Job**
+Create a new virtual try-on job:
+```json
+{
+  "action": "create_job",
+  "model_id": "model",
+  "product_id": "black-top",
+  "parameters": {
+    "maskType": "GARMENT",
+    "mergeStyle": "BALANCED",
+    "garmentClass": "UPPER_BODY",
+    "quality": "standard",
+    "cfgScale": 4.0
+  }
+}
+```
+**Response:** `{"action": "job_created", "jobId": "uuid", "status": "created", "message": "VTO job created successfully"}`
+
+### **3. Get Products List**
+Retrieve all available products from the catalog:
+```json
+{"action": "get_products"}
+```
+**Response:** `{"action": "products_list", "products": [...], "count": 5}`
+
+### **4. Subscribe to Job Updates**
+Subscribe to real-time updates for a specific job:
+```json
+{"action": "subscribe", "jobId": "your-job-id-here"}
+```
+**Response:** `{"action": "subscribed", "jobId": "your-job-id", "message": "Subscribed to job updates"}`
+
+### **5. Unsubscribe from Job Updates**
+Stop receiving updates for a specific job:
+```json
+{"action": "unsubscribe", "jobId": "your-job-id-here"}
+```
+**Response:** `{"action": "unsubscribed", "jobId": "your-job-id", "message": "Unsubscribed from job updates"}`
+
+### **Error Responses**
+All actions may return error responses:
+```json
+{"action": "error", "error": "Description of what went wrong"}
 ```
 
 ## API Parameters
@@ -236,22 +320,33 @@ wscat -c "wss://abc123.execute-api.us-east-1.amazonaws.com/prod" \
 - `model_id`: String (1-50 chars, alphanumeric + underscore/dash) - ID of the model image
 - `product_id`: String (1-50 chars, alphanumeric + underscore/dash) - ID of the product image
 
+**Optional VTO Parameters:**
+All parameters are optional and will use defaults if not specified:
+
+- `maskType`: String - Type of mask to generate
+  - `"GARMENT"` (default) - Automatically detects and masks garment areas
+  
+- `mergeStyle`: String - How to blend the garment with the model
+  - `"BALANCED"` (default) - Balanced blending approach
+  
+- `garmentClass`: String - Specific garment type 
+  - `"UPPER_BODY"` (default) - For tops, shirts, jackets, etc.
+  - `"LOWER_BODY"` - For pants, skirts, shorts, etc.
+  - `"FULL_BODY"` - For dresses, jumpsuits, etc.
+  
+  Check the Amazon Nova Canvas documentation for full parameter list.
+  
+- `quality`: String - Generation quality level
+  - `"standard"` (default) - Standard quality generation
+  - `"premium"` - Higher quality (longer processing time)
+  
+- `cfgScale`: Number - CFG scale for generation control (1.0-20.0)
+  - `4.0` (default) - Balanced creativity vs adherence to input
+
 **File Organization:**
 - Model images: `s3://bucket-name/models/{model_id}.jpg`
 - Product images: `s3://bucket-name/products/{product_id}.jpg`
 - Results: `s3://bucket-name/results/{job_id}-{timestamp}.jpg`
-
-**File Naming Examples:**
-- Model files: `woman-standing-01.jpg`, `man-casual-02.jpg`
-- Product files: `red-dress-medium.jpg`, `blue-jeans-large.jpg`
-- Result files: `job-abc123-1704067200.jpg` (auto-generated)
-
-**Optional VTO Parameters:**
-- `maskType`: `"GARMENT"` (default)
-- `mergeStyle`: `"BALANCED"` (default) 
-- `garmentClass`: `"TOP"` (default) - for garment-based masks
-- `quality`: `"standard"` (default)
-- `cfgScale`: `4.0` (default) - CFG scale for generation
 
 Please refer to the Amazon Nova Canvas documentation to read more about the available parameters.
 
@@ -264,6 +359,14 @@ The entire process typically takes 7-11 seconds end-to-end.
 ### Output description
 
 The final output is a generated image showing the model wearing the selected product, with preserved brand elements and fabric patterns. The result URL provides access to download or display the virtual try-on image.
+
+**Virtual Try-On Results:**
+
+| Model Image | Product Image | Virtual Try-On Result |
+|-------------|---------------|----------------------|
+| ![Model](assets/model.png) | ![Black Top](assets/black-top.png) | ![Result](assets/result.png) |
+
+The system seamlessly combines the model pose and body with the selected garment, maintaining realistic lighting, shadows, and fabric textures.
 
 ## Next Steps 
 
@@ -318,11 +421,11 @@ Note: This will delete all resources including DynamoDB tables, Lambda functions
 
 For any feedback, questions, or suggestions, please use the issues tab under this repo.
 
-## Notices (optional)
+## Notices
 
 *Customers are responsible for making their own independent assessment of the information in this Guidance. This Guidance: (a) is for informational purposes only, (b) represents AWS current product offerings and practices, which are subject to change without notice, and (c) does not create any commitments or assurances from AWS and its affiliates, suppliers or licensors. AWS products or services are provided "as is" without warranties, representations, or conditions of any kind, whether express or implied. AWS responsibilities and liabilities to its customers are controlled by AWS agreements, and this Guidance is not part of, nor does it modify, any agreement between AWS and its customers.*
 
-## Authors (optional)
+## Authors
 
 - Kevin Polossat
 - Leopold Cheval

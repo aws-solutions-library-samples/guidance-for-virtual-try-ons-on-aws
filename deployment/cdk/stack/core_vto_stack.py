@@ -566,7 +566,6 @@ class CoreVTOStack(Stack):
             api_id=self.websocket_api.ref,
             route_key="$default",
             target=f"integrations/{message_integration.ref}"
-            # Removed model_selection_expression and request_models to fix invalid model identifier error
         )
         
         # Add Lambda permissions for API Gateway to invoke functions

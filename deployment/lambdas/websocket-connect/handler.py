@@ -6,11 +6,11 @@ from datetime import datetime
 dynamodb = boto3.resource('dynamodb')
 
 def lambda_handler(event, context):
-    """Handle WebSocket connection establishment - no authentication required"""
+    """Handle WebSocket connection establishment"""
     try:
         connection_id = event['requestContext']['connectionId']
         
-        # No authentication - allow all connections
+        # Authentication handled by API Gateway via API key requirement
         auth_method = 'none'
         user_id = 'anonymous'
         

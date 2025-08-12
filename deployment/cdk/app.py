@@ -15,8 +15,6 @@ core_stack = CoreVTOStack(app, "CoreVTOStack", env=env)
 
 # Add CDK Nag checks
 Aspects.of(app).add(AwsSolutionsChecks(verbose=True))
-# Optionally add HIPAA checks if needed
-# Aspects.of(app).add(HipaaSecurityChecks(verbose=True))
 
 # Add suppressions for acceptable violations
 NagSuppressions.add_stack_suppressions(
