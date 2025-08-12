@@ -251,6 +251,13 @@ wscat -c "wss://your-api-id.execute-api.us-east-1.amazonaws.com/prod" -H "x-api-
 {"action": "create_job","model_id": "model","product_id": "black-top","parameters": {"maskType": "GARMENT","mergeStyle": "BALANCED", "garmentClass": "UPPER_BODY","quality": "standard","cfgScale": 4}}
 ```
 
+**API Response Example:**
+
+![API Result Screenshot](assets/api-result-screenshot.png)
+
+The API will return a job ID immediately, and after a few seconds of processing, you'll receive an S3 pre-signed URL with the virtual try-on result.
+
+
 **Simple ping test:**
 ```
 {"action": "ping"}
@@ -311,11 +318,6 @@ All actions may return error responses:
 ```json
 {"action": "error", "error": "Description of what went wrong"}
 ```
-
-**API Response Example:**
-![API Result Screenshot](assets/api-result-screenshot.png)
-
-The API will return a job ID immediately, and after a few seconds of processing, you'll receive an S3 pre-signed URL with the virtual try-on result.
 
 ## API Parameters
 
