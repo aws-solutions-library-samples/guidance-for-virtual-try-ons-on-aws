@@ -35,7 +35,7 @@
 
 ## Overview 
 
-This Guidance addresses a critical challenge in online retail: every fourth piece of clothing bought online is returned, contributing to America's $428 billion returns problem. Each return not only increases processing costs but adds 30% more carbon emissions than the original delivery. Virtual Try-On technology directly addresses this challenge by letting customers accurately visualize products before purchase using just a photo upload and product selection.
+This Guidance addresses a critical challenge in online retail: every fourth piece of clothing bought online is returned, contributing to America's [$428 billion returns problem](https://www.mckinsey.com/industries/retail/our-insights/returning-to-order-improving-returns-management-for-apparel-companies). Each return not only increases processing costs but adds [30% more carbon emissions](https://www.nature.com/articles/s41558-021-01246-9) than the original delivery. Virtual Try-On technology directly addresses this challenge by letting customers accurately visualize products before purchase using just a photo upload and product selection.
 
 The solution leverages Amazon Bedrock's Canvas VTO model combined with AWS serverless architecture to provide accurate, fast product try-on experiences while maintaining scalability and reliability for production environments. Using computer vision and pose detection, the system generates masks and preserves brand elements and fabric patterns during the try-on process.
 
@@ -228,6 +228,8 @@ Navigate to the products folder and click the upload button to add your product 
 
 After uploading the black-top.png to the products folder, repeat the same process in the models folder for the model image. 
 
+**Alternatively, you can use the AWS CLI if you prefer:**
+
 ```bash
 # Upload model images to S3 (use descriptive IDs as filenames)
 aws s3 cp assets/model.png s3://your-bucket-name/models/model.png
@@ -257,6 +259,62 @@ wscat -c "wss://your-api-id.execute-api.us-east-1.amazonaws.com/prod" -H "x-api-
 {"action": "ping"}
 ```
 
+## WebSocket API Actions
+
+The WebSocket API supports the following actions:
+
+### **1. Ping Test**
+Test WebSocket connection health:
+```json
+{"action": "ping"}
+```
+**Response:** `{"action": "pong", "timestamp": "2025-01-15T10:30:00.000Z"}`
+
+### **2. Create VTO Job**
+Create a new virtual try-on job:
+```json
+{
+  "action": "create_job",
+  "model_id": "model",
+  "product_id": "black-top",
+  "parameters": {
+    "maskType": "GARMENT",
+    "mergeStyle": "BALANCED",
+    "garmentClass": "UPPER_BODY",
+    "quality": "standard",
+    "cfgScale": 4.0
+  }
+}
+```
+**Response:** `{"action": "job_created", "jobId": "uuid", "status": "created", "message": "VTO job created successfully"}`
+
+### **3. Get Products List**
+Retrieve all available products from the catalog:
+```json
+{"action": "get_products"}
+```
+**Response:** `{"action": "products_list", "products": [...], "count": 5}`
+
+### **4. Subscribe to Job Updates**
+Subscribe to real-time updates for a specific job:
+```json
+{"action": "subscribe", "jobId": "your-job-id-here"}
+```
+**Response:** `{"action": "subscribed", "jobId": "your-job-id", "message": "Subscribed to job updates"}`
+
+### **5. Unsubscribe from Job Updates**
+Stop receiving updates for a specific job:
+```json
+{"action": "unsubscribe", "jobId": "your-job-id-here"}
+```
+**Response:** `{"action": "unsubscribed", "jobId": "your-job-id", "message": "Unsubscribed from job updates"}`
+
+### **Error Responses**
+All actions may return error responses:
+```json
+{"action": "error", "error": "Description of what went wrong"}
+```
+
 **API Response Example:**
 ![API Result Screenshot](assets/api-result-screenshot.png)
 
@@ -268,6 +326,29 @@ The API will return a job ID immediately, and after a few seconds of processing,
 - `action`: `"create_job"` - Action type
 - `model_id`: String (1-50 chars, alphanumeric + underscore/dash) - ID of the model image
 - `product_id`: String (1-50 chars, alphanumeric + underscore/dash) - ID of the product image
+
+**Optional VTO Parameters:**
+All parameters are optional and will use defaults if not specified:
+
+- `maskType`: String - Type of mask to generate
+  - `"GARMENT"` (default) - Automatically detects and masks garment areas
+  
+- `mergeStyle`: String - How to blend the garment with the model
+  - `"BALANCED"` (default) - Balanced blending approach
+  
+- `garmentClass`: String - Specific garment type 
+  - `"UPPER_BODY"` (default) - For tops, shirts, jackets, etc.
+  - `"LOWER_BODY"` - For pants, skirts, shorts, etc.
+  - `"FULL_BODY"` - For dresses, jumpsuits, etc.
+  
+  Check the Amazon Nova Canvas documentation for full parameter list.
+  
+- `quality`: String - Generation quality level
+  - `"standard"` (default) - Standard quality generation
+  - `"premium"` - Higher quality (longer processing time)
+  
+- `cfgScale`: Number - CFG scale for generation control (1.0-20.0)
+  - `4.0` (default) - Balanced creativity vs adherence to input
 
 **File Organization:**
 - Model images: `s3://bucket-name/models/{model_id}.jpg`

@@ -118,13 +118,11 @@ def handle_s3_event(s3_record):
         print(f"Error processing S3 event: {str(e)}")
 
 def handle_result_image(bucket_name, object_key):
-    """Handle result image upload - notify client via WebSocket"""
+    """Handle result image upload, notify client via WebSocket"""
     try:
         # Extract job ID from object key (format: results/{job_id}-{timestamp}.jpg)
         filename = object_key.split('/')[-1]
-        # Job ID format is job-{uuid}, so we need to find the last dash before timestamp
         if '-' in filename:
-            # Split filename and rejoin all parts except the last one (timestamp)
             parts = filename.rsplit('-', 1)
             job_id = parts[0] if len(parts) > 1 else None
         else:
@@ -183,4 +181,3 @@ def handle_result_image(bucket_name, object_key):
     except Exception as e:
         print(f"Error handling result image {object_key}: {str(e)}")
 
-# Product upload handling moved to separate s3-products-handler Lambda
