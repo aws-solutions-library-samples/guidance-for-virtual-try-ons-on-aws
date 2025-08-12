@@ -7,28 +7,14 @@
 1. [Overview](#overview)
     - [Cost](#cost)
 2. [Prerequisites](#prerequisites)
-    - [Operating System](#operating-system)
-    - [Tools](#tools)
-    - [AWS account requirements](#aws-account-requirements)
-    - [aws cdk bootstrap](#aws-cdk-bootstrap)
-    - [Supported Regions](#supported-regions)
 3. [Deployment Steps](#deployment-steps)
 4. [Deployment Validation](#deployment-validation)
 5. [Running the Guidance](#running-the-guidance)
-    - [Guidance inputs](#guidance-inputs)
-    - [Upload sample products](#upload-sample-products)
-    - [Test virtual try-on via WebSocket](#test-virtual-try-on-via-websocket)
-    - [API Parameters](#api-parameters)
-    - [Expected output](#expected-output)
-    - [Output description](#output-description)
 6. [Next Steps](#next-steps)
 7. [Cleanup](#cleanup)
 8. [FAQ, known issues, additional considerations, and limitations](#faq-known-issues-additional-considerations-and-limitations-optional)
-    - [Known issues](#known-issues)
-    - [Additional considerations](#additional-considerations)
-9. [Revisions](#revisions-optional)
-10. [Notices](#notices-optional)
-11. [Authors](#authors-optional)
+10. [Notices](#notices)
+11. [Authors](#authors)
 
 ## Overview 
 
@@ -40,13 +26,18 @@ The solution leverages Amazon Bedrock's Canvas VTO model combined with AWS serve
 ![Virtual Try-On Architecture](assets/architecture.png)
 
 **Architecture Flow:**
-1. Customer uploads product and model photos to Amazon S3 and establishes WebSocket connection through API Gateway
-2. Lambda function processes request, retrieves product image from DynamoDB, and creates job entry
-3. DynamoDB stream triggers Step Functions workflow for orchestration
-4. Amazon Bedrock's Canvas VTO model generates masks and processes the virtual try-on
-5. Result image is stored in S3 with job metadata
-6. S3 event notification triggers Lambda to generate pre-signed URL
-7. Result is delivered to client through WebSocket connection
+1. Client Interface: The entry point where customers initiate the Virtual Try-On (VTO) request, uploading their photos and selecting products.
+2. The user can authenticate with Amazon Cognito to the Amazon Simple Storage Service (Amazon S3) storage browser interface.
+3. Amazon S3 stores the uploaded customer model photos and product images. SQS creates a queue, and the lambda creates the metadata and S3 path and stored on DynamoDB.
+4. Amazon API Gateway manages the WebSocket connections for real-time status updates between the client and the VTO. Secured with authentication and AWS WAF.
+5. AWS Lambda processes initial requests by retrieving product information in the Amazon DynamoDB product table, and creating job entries in DynamoDB.
+6. Amazon DynamoDB: The products table (vto-products) stores catalog items available for the VTO, notably the Amazon S3 picture location.
+7. The Virtual Try-On Jobs DynamoDB Table (vto-jobs) tracks the state of each try-on request.
+8. Amazon DynamoDB Streams asynchronously triggers AWS Step Functions workflows on job creation for processing try-on requests.
+9. AWS Step Functions orchestrates the VTO generation. It triggers a Lambda function that calls the Amazon Nova Canvas model through Amazon Bedrock. The DynamoDB job table is updated with the VTO status.
+10. Amazon S3 stores the generated try-on images with job ID metadata.
+11. Amazon SQS handles Amazon S3 event notifications for completed try-on images.
+12. AWS Lambda Function sends the Amazon S3 URL of the result back to the user via WebSocket
 
 ### Cost
 
