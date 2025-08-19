@@ -1,0 +1,6 @@
+deployment/cdk/amplify_outputs.json
+deployment/cdk/cdk.out/
+deployment/cdk/node_modules/
+deployment/cdk/package-lock.json
+deployment/cdk/stack/__pycache__/core_vto_stack.cpython-313.pyc
+deployment/s3-browser-frontend/amplify_outputs.json
