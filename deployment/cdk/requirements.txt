@@ -1,4 +1,4 @@
-aws-cdk-lib==2.208.0
+aws-cdk-lib>=2.208.0
 constructs>=10.0.0,<11.0.0
 attrs==25.1.0
 cdk-nag>=2.0.0

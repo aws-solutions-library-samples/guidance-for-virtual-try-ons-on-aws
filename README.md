@@ -179,13 +179,17 @@ This Guidance uses the Amazon Canvas VTO model hosted on Amazon Bedrock, which i
    npm install @aws-amplify/backend-cli
    npx ampx sandbox
    ```
-   
+
+   Once deployment is complete complete you can exit the cmd (CTRL+C).
+
+   This creates a temporary Amplify environment with S3 storage browser capabilities for easy file uploads. The `npm run dev` command starts the local development server, accessible at `http://localhost:5173`.
+
    c. Start the development server:
    ```bash
    npm run dev
    ```
    
-   This creates a temporary Amplify environment with S3 storage browser capabilities for easy file uploads. The `npm run dev` command starts the local development server, accessible at `http://localhost:5173`.
+   Once connected to the interface you should get a cognito inviting you to sign in. Create an account to sign in and access the bucket interface.
 
    **Frontend Interface:**
    ![S3 Browser Landing Page](assets/browser-index.png)
@@ -231,14 +235,8 @@ Replace with your bucket names
 ```bash
 # Upload model images to S3 (use descriptive IDs as filenames)
 aws s3 cp assets/model.png s3://your-bucket-name/models/model.png
-aws s3 cp assets/black-top.png s3://your-bucket-name/models/black-top.png
-```
-
-Replace with your bucket names
-```bash
-# Upload product images to S3 (use descriptive IDs as filenames)  
+# Upload product images to S3 (use descriptive IDs as filenames)
 aws s3 cp assets/black-top.png s3://your-bucket-name/products/black-top.png
-aws s3 cp assets/model.png s3://your-bucket-name/products/model.png
 ```
 
 ### Test virtual try-on via WebSocket
