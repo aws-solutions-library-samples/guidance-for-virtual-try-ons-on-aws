@@ -195,10 +195,10 @@ This Guidance uses the Amazon Canvas VTO model hosted on Amazon Bedrock, which i
 ## Deployment Validation 
 
 To validate successful deployment:
-
+Replace your-api-id, region, & api key value with your outputs
 1. Test WebSocket connectivity:
    ```bash
-   wscat -c "wss://your-api-id.execute-api.region.amazonaws.com/prod" \
+   wscat -c "wss://{your-api-id}.execute-api.{region}.amazonaws.com/prod" \
      -H "x-api-key: your-actual-api-key-value"
    ```
    Expected: Connected successfully
@@ -227,13 +227,14 @@ Navigate to the products folder and click the upload button to add your product 
 After uploading the black-top.png to the products folder, repeat the same process in the models folder for the model image. 
 
 **Alternatively, you can use the AWS CLI if you prefer:**
-
+Replace with your bucket names
 ```bash
 # Upload model images to S3 (use descriptive IDs as filenames)
 aws s3 cp assets/model.png s3://your-bucket-name/models/model.png
 aws s3 cp assets/black-top.png s3://your-bucket-name/models/black-top.png
 ```
 
+Replace with your bucket names
 ```bash
 # Upload product images to S3 (use descriptive IDs as filenames)  
 aws s3 cp assets/black-top.png s3://your-bucket-name/products/black-top.png
@@ -243,8 +244,9 @@ aws s3 cp assets/model.png s3://your-bucket-name/products/model.png
 ### Test virtual try-on via WebSocket
 
 **Step 1: Connect to WebSocket**
+Replace your-api-id, region, & api key value with your outputs
 ```bash
-wscat -c "wss://your-api-id.execute-api.us-east-1.amazonaws.com/prod" -H "x-api-key: your-actual-api-key"
+wscat -c "wss://{your-api-id}.execute-api.{us-east-1}.amazonaws.com/prod" -H "x-api-key: your-actual-api-key"
 ```
 
 **Step 2: Send VTO request (once connected)**

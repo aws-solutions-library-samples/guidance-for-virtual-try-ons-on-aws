@@ -11,7 +11,7 @@ const customBucketStack = backend.createStack('custom-bucket-stack');
 
 // Import existing CDK bucket
 const customBucket = Bucket.fromBucketAttributes(customBucketStack, 'VTOBucket', {
-  bucketArn: 'arn:aws:s3:::vto-demo-bucket-{your-account-number}-{region}}',
+  bucketArn: 'arn:aws:s3:::vto-demo-bucket-{your-account-number}-{region}',
   region: '{region}'
 });
 
