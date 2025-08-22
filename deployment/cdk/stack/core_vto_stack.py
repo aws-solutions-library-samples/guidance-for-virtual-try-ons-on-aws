@@ -592,30 +592,6 @@ class CoreVTOStack(Stack):
         self.websocket_deployment.node.add_dependency(disconnect_route)
         self.websocket_deployment.node.add_dependency(default_route)
         
-        step_function_task = sfn.Succeed(
-            self,
-            "VTOProcessingComplete",
-            comment="VTO processing completed via DynamoDB streams"
-        )
-
-        # Define the Step Functions state machine
-        update_job_status = sfn_tasks.DynamoUpdateItem(
-            self,
-            "UpdateJobStatus",
-            table=self.table,
-            key={
-                "id": sfn_tasks.DynamoAttributeValue.from_string(sfn.JsonPath.string_at("$.jobId"))
-            },
-            update_expression="SET #status = :status, #updated_at = :updated_at",
-            expression_attribute_names={
-                "#status": "status",
-                "#updated_at": "updated_at"
-            },
-            expression_attribute_values={
-                ":status": sfn_tasks.DynamoAttributeValue.from_string("processing"),
-                ":updated_at": sfn_tasks.DynamoAttributeValue.from_string(sfn.JsonPath.string_at("$$.State.EnteredTime"))
-            }
-        )
 
         update_completion = sfn_tasks.DynamoUpdateItem(
             self,

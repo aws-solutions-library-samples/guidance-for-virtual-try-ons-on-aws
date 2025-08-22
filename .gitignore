@@ -3,6 +3,8 @@ deployment/cdk/cdk.out/
 deployment/cdk/node_modules/
 deployment/cdk/package-lock.json
 deployment/cdk/stack/__pycache__/core_vto_stack.cpython-313.pyc
+deployment/cdk/stack/__pycache__/core_vto_stack.cpython-312.pyc
+deployment/cdk/stack/__pycache__/
 deployment/s3-browser-frontend/amplify_outputs.json
 # Byte-compiled / optimized / DLL files
 __pycache__/

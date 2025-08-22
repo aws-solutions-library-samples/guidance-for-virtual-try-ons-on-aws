@@ -119,6 +119,7 @@ This Guidance uses the Amazon Canvas VTO model hosted on Amazon Bedrock, which i
 1. Clone the repo using command:
    ```bash
    git clone https://github.com/aws-solutions-library-samples/guidance-for-virtual-try-ons-on-aws.git
+   cd guidance-for-virtual-try-ons-on-aws
    ```
 
 2. Navigate to the CDK directory:
@@ -129,28 +130,37 @@ This Guidance uses the Amazon Canvas VTO model hosted on Amazon Bedrock, which i
 3. Create and activate a Python virtual environment:
    ```bash
    python3 -m venv venv
-   source venv/bin/activate  # On Windows: venv\Scripts\activate
+   source venv/bin/activate  
+
+
+4. Install dependencies 
+   ```bash
    pip install -r requirements.txt
    ```
 
-4. Deploy the CDK stack:
+5. Verify installation 
+   ```bash
+   cdk --version  # Should show 2.208.0 or higher
+   ```
+
+6. Deploy the CDK stack:
    ```bash
    cdk deploy
    ```
    Note: This deployment takes approximately 20 minutes.
 
-6. Capture the CDK outputs including:
+7. Capture the CDK outputs including:
    - BucketName
    - WebSocketApiEndpoint
    - WebSocketApiKey (API Key ID)
    - WebSocketApiId
 
-7. Get the actual API key value using the API Key ID from step 6:
+8. Get the actual API key value using the API Key ID from step 6:
    ```bash
    aws apigateway get-api-key --api-key <API_KEY_ID> --include-value --query 'value' --output text
    ```
 
-8. (OPTIONAL) Deploy the S3 Storage Browser Frontend:
+9. (OPTIONAL) Deploy the S3 Storage Browser Frontend:
    
    The frontend provides a web interface for uploading and managing model/product images. To deploy it:
    
