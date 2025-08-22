@@ -189,7 +189,7 @@ This Guidance uses the Amazon Canvas VTO model hosted on Amazon Bedrock, which i
    npm run dev
    ```
    
-   Once connected to the interface you should get a cognito interface inviting you to sign in. Create an account to sign in and access the bucket interface.
+   Once connected to the frontend you should get an Amazon Cognito interface inviting you to sign in. Create an account to sign in and access the bucket interface.
 
    **Frontend Interface:**
    ![S3 Browser Landing Page](assets/browser-index.png)
