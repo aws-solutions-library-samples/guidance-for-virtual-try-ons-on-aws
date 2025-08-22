@@ -180,7 +180,15 @@ This Guidance uses the Amazon Canvas VTO model hosted on Amazon Bedrock, which i
    npx ampx sandbox
    ```
 
-   Once deployment is complete complete you can exit the cmd (CTRL+C).
+   Once deployment is complete, you can exit the cmd (CTRL+C).
+   ```console
+   ✔️ Backend synthesized in 1.65 seconds
+   ✔️  Type checks completed in 4.65 seconds
+   ✔️  Built and published assets
+   ✔️  Deployment completed in 86.549 seconds
+   [Sandbox] Watching for file changes...
+   File written: amplify_outputs.json
+   ```
 
    This creates a temporary Amplify environment with S3 storage browser capabilities for easy file uploads. The `npm run dev` command starts the local development server, accessible at `http://localhost:5173`.
 
