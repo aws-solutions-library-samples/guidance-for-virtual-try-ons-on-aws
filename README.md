@@ -5,6 +5,7 @@
 ### Required
 
 1. [Overview](#overview)
+    - [Architecture Diagram](#architecture-diagram)
     - [Cost](#cost)
 2. [Prerequisites](#prerequisites)
 3. [Deployment Steps](#deployment-steps)
@@ -78,7 +79,7 @@ These deployment instructions are optimized to best work on **Amazon Linux 2023 
 
 Required packages and tools:
 - Python 3.12 or higher
-- Node.js 18.x or higher
+- Node.js 18.19 or higher
 - npm 8.x or higher
 - AWS CLI v2
 - Git
@@ -171,6 +172,8 @@ This Guidance uses the Amazon Canvas VTO model hosted on Amazon Bedrock, which i
    bucketArn: 'arn:aws:s3:::vto-demo-bucket-{your-account-number}-{region}',
    // With actual bucket name from CDK output:
    bucketArn: 'arn:aws:s3:::vto-demo-bucket-123456789012-us-east-1',
+   // And this with the region you used
+   region: '{region}'
    ```
    
    b. Install dependencies and deploy the frontend:
@@ -393,6 +396,7 @@ To remove all resources created by this Guidance:
 1. Empty the S3 bucket (required before deletion):
    ```bash
    aws s3 rm s3://vto-demo-bucket-{account-id}-{region} --recursive
+   aws s3 rm s3://vto-access-logs-{account-id}-{region} --recursive
    ```
 
 2. Navigate to the CDK directory:
