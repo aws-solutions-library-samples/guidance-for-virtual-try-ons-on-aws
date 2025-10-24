@@ -19,26 +19,25 @@
 
 ## Overview 
 
-This Guidance addresses a critical challenge in online retail: every fourth piece of clothing bought online is returned, contributing to America's [$428 billion returns problem](https://www.mckinsey.com/industries/retail/our-insights/returning-to-order-improving-returns-management-for-apparel-companies). Each return not only increases processing costs but adds [30% more carbon emissions](https://www.nature.com/articles/s41558-021-01246-9) than the original delivery. Virtual Try-On technology directly addresses this challenge by letting customers accurately visualize products before purchase using just a photo upload and product selection.
+This Guidance addresses a critical challenge in online retail: every fourth piece of clothing bought online is returned, contributing to America's [$890 billion returns problem in 2024](https://nrf.com/research/2024-consumer-returns-retail-industry). Poor fit (65%), wrong size, and style mismatch are [the primary drivers](https://www.dealnews.com/features/retail-returns-2023.html). Each return not only increases processing costs but adds 30% more carbon emissions than the original delivery. Virtual Try-On technology directly addresses these challenges by letting customers accurately visualize products before purchase.
 
-The solution leverages Amazon Bedrock's Canvas VTO model combined with AWS serverless architecture to provide accurate, fast product try-on experiences while maintaining scalability and reliability for production environments. Using computer vision and pose detection, the system generates masks and preserves brand elements and fabric patterns during the try-on process.
+The solution leverages Amazon Nova Canvas with its virtual try-on capability, which requires just two 2D inputs: a source image and product reference. The system combines automatic product placement through auto-masking with manual controls, while carefully preserving crucial details like logos, textures, and patterns during the try-on process.
 
 ### Architecture Diagram
 ![Virtual Try-On Architecture](assets/architecture.png)
 
 **Architecture Flow:**
-1. Client Interface: The entry point where customers initiate the Virtual Try-On (VTO) request, uploading their photos and selecting products.
-2. The user can authenticate with Amazon Cognito to the Amazon Simple Storage Service (Amazon S3) storage browser interface.
-3. Amazon S3 stores the uploaded customer model photos and product images. SQS creates a queue, and the lambda creates the metadata and S3 path and stored on DynamoDB.
-4. Amazon API Gateway manages the WebSocket connections for real-time status updates between the client and the VTO. Secured with authentication and AWS WAF.
-5. AWS Lambda processes initial requests by retrieving product information in the Amazon DynamoDB product table, and creating job entries in DynamoDB.
-6. Amazon DynamoDB: The products table (vto-products) stores catalog items available for the VTO, notably the Amazon S3 picture location.
-7. The Virtual Try-On Jobs DynamoDB Table (vto-jobs) tracks the state of each try-on request.
-8. Amazon DynamoDB Streams asynchronously triggers AWS Step Functions workflows on job creation for processing try-on requests.
-9. AWS Step Functions orchestrates the VTO generation. It triggers a Lambda function that calls the Amazon Nova Canvas model through Amazon Bedrock. The DynamoDB job table is updated with the VTO status.
-10. Amazon S3 stores the generated try-on images with job ID metadata.
-11. Amazon SQS handles Amazon S3 event notifications for completed try-on images.
-12. AWS Lambda Function sends the Amazon S3 URL of the result back to the user via WebSocket
+1. Amazon S3 stores the uploaded customer model photos and product images. 
+2. Each upload generates a message sent to an Amazon SQS queue. The lambda creates the corresponding metadata, S3 path and stores it in the Amazon DynamoDB product table for later retrieval. 
+3. Amazon API Gateway manages the WebSocket connections for real-time status updates between the client and the VTO. 
+4. AWS Lambda processes initial requests by retrieving product information in the Amazon DynamoDB product table, and creating job entries in DynamoDB. Amazon DynamoDB: 
+5. The products table (vto- products) stores catalog items available for the VTO, notably the Amazon S3 picture location.
+6. The Virtual Try-On Jobs DynamoDB Table (vto-jobs) tracks the state of each try-on request. 
+7. Amazon DynamoDB Streams asynchronously triggers AWS Step Functions workflows on job creation for processing try-on requests. 
+8. AWS Step Functions orchestrates the VTO generation. It triggers a Lambda function that calls the Amazon Nova Canvas model through Amazon Bedrock. The DynamoDB job table is updated with the VTO status. 
+9. Amazon S3 stores the generated try-on images with job ID metadata. 
+10. Amazon SQS handles Amazon S3 event notifications for completed try-on images.
+11. AWS Lambda Function sends the Amazon S3 URL of the result back to the user via WebSocket.
 
 ### Cost
 
@@ -59,9 +58,7 @@ For a single VTO query the total cost is **$0.0403686**. The following table det
 | Amazon DynamoDB (***) | 0.0000104 | https://aws.amazon.com/dynamodb/pricing/ |
 | AWS Step Functions | 0.000124 | https://aws.amazon.com/step-functions/pricing/ |
 | Amazon Simple Queue Service (Amazon SQS)(****) | 0.0000016 | https://aws.amazon.com/sqs/pricing/?nc1=h_ls |
-| Amazon Cognito (*****) | 0 | https://aws.amazon.com/cognito/pricing/ |
-| AWS WAF(******) | 0.00001 | https://aws.amazon.com/waf/pricing/ |
-| **Total** | **0.0403686** | |
+| **Total** | **0.0403586** | |
 
 **Notes:**
 - *3M PUT & 3M SELECT. Outbound costs are taken into account.
