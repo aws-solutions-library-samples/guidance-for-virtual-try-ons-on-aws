@@ -29,7 +29,7 @@ from constructs import Construct
 
 class CoreVTOStack(Stack):
     def __init__(self, scope: Construct, construct_id: str, **kwargs) -> None:
-        super().__init__(scope, construct_id, **kwargs)
+        super().__init__(scope, construct_id,description="Guidance for Virtual Try-On on AWS (SO9619)", **kwargs)
 
 
 
