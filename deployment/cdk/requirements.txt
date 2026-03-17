@@ -7,7 +7,7 @@ constructs==10.4.2
 ecdsa==0.19.0
 importlib_resources==6.5.2
 publication==0.0.3
-pyasn1==0.4.8
+pyasn1==0.6.3
 python-dateutil==2.9.0.post0
 python-jose==3.4.0
 rsa==4.9
